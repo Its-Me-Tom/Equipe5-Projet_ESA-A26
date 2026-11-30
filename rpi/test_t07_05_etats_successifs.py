@@ -10,7 +10,7 @@ R, V, B, mode), l'accusé, et la couleur appliquée.
 Matériel minimal
     MATERIEL_REEL = False : aucun (faux STM32).
     MATERIEL_REEL = True  : HAT CAN + le STM32 qui porte la DEL de PLACE
-                            (E1.x -> STM32 Bas, E2.x -> STM32 Haut).
+                            (E1.x -> STM32 Borne, E2.x -> STM32 Bas).
 
 Exécution : python3 test_t07_05_etats_successifs.py
 """
@@ -212,8 +212,8 @@ NOMS_CAN = {
     0x200: "ELEVATION_ETAT", 0x210: "ROTATION_ETAT", 0x220: "BRAS_ETAT",
     0x300: "IR_BAS_CHANGEMENT", 0x301: "IR_BAS_COMPLET", 0x302: "IR_LECTURE_CMD",
     0x310: "IR_ENTREE_CHANGEMENT", 0x311: "IR_ENTREE_COMPLET",
-    0x340: "DEL_PLACE_CMD", 0x341: "DEL_BAS_ETAT", 0x342: "DEL_HAUT_ETAT",
-    0x350: "ECLAIRAGE_BAS_ETAT", 0x351: "ECLAIRAGE_HAUT_ETAT", 0x352: "ECLAIRAGE_BORNE_ETAT",
+    0x340: "DEL_PLACE_CMD", 0x341: "DEL_ETAGE1_ETAT", 0x342: "DEL_ETAGE2_ETAT",
+    0x350: "ECLAIRAGE_NIVEAU0_ETAT", 0x351: "ECLAIRAGE_NIVEAU1_ETAT", 0x352: "ECLAIRAGE_NIVEAU2_ETAT",
 }
 ACTIONS_CAN = {
     0x100: {0: "arrêt", 1: "déplacer", 3: "soulever", 4: "abaisser"},
@@ -371,7 +371,7 @@ class BancCan:
 # ======================================================================
 # ESSAI
 # ======================================================================
-carte = "Bas" if config.PLACES[PLACE]["niveau"] == 1 else "Haut"
+carte = "Borne" if config.PLACES[PLACE]["niveau"] == 1 else "Bas"
 titre(f"T07-05 — États successifs de la place {PLACE}",
       f"MATÉRIEL RÉEL : can0 + STM32 {carte}" if MATERIEL_REEL else "SIMULATION : faux STM32 sur bus virtuel")
 

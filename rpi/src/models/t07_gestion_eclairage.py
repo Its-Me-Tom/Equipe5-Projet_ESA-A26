@@ -4,9 +4,17 @@
 Le RPi décide seul des états des places et des intensités; les STM32 ne
 font qu'appliquer :
     - DEL : état logique -> couleur (config.COULEURS_DEL) -> DEL_PLACE_CMD
-      (0x340), au STM32 Bas pour les places 1-7, au Haut pour 8-14;
+      (0x340), au STM32 Borne pour les places 1-7, au Bas pour 8-14;
     - éclairage : intensité 0-255 -> ECLAIRAGE_CMD (0x130) avec
-      rouge = vert = bleu, au Bas (niveau 0), au Haut (1) ou à la Borne (2).
+      rouge = vert = bleu, à la Borne (niveau 0), au Bas (1) ou au Haut (2).
+
+Répartition de l'équipe 5 : chaque STM32 pilote la plaque la plus proche.
+    STM32 Borne (sous le stationnement) : places 1-7 et éclairage du niveau 0;
+    STM32 Bas (au milieu)               : places 8-14 et éclairage du niveau 1;
+    STM32 Haut (tout en haut)           : toit (déco) et éclairage du niveau 2.
+La fiche T07 v1.1 donnait Bas / Haut / Borne : seules les deux tables
+DEL_CARTES et ECLAIRAGE_CARTES ci-dessous changent, les trames restent les
+mêmes. Elles doivent correspondre à carte_config.h des trois STM32.
 
 Chaque commande attend un accusé (0x341/0x342, 0x350 à 0x352) dans
 config.DELAI_ACCUSE_S. Sans accusé : une retransmission, puis une anomalie
@@ -24,13 +32,16 @@ from src.horloge import Horloge
 from src.models.erreurs import ParametreInvalide
 
 # Carte qui porte les DEL d'un niveau de places, et ID de son accusé
-DEL_CARTES = {1: ("BAS", proto.DEL_BAS_ETAT), 2: ("HAUT", proto.DEL_HAUT_ETAT)}
+DEL_CARTES = {
+    1: ("BORNE", proto.DEL_ETAGE1_ETAT),
+    2: ("BAS", proto.DEL_ETAGE2_ETAT),
+}
 
 # Carte qui porte l'éclairage d'un niveau, et ID de son accusé
 ECLAIRAGE_CARTES = {
-    0: ("BAS", proto.ECLAIRAGE_BAS_ETAT),
-    1: ("HAUT", proto.ECLAIRAGE_HAUT_ETAT),
-    2: ("BORNE", proto.ECLAIRAGE_BORNE_ETAT),
+    0: ("BORNE", proto.ECLAIRAGE_NIVEAU0_ETAT),
+    1: ("BAS", proto.ECLAIRAGE_NIVEAU1_ETAT),
+    2: ("HAUT", proto.ECLAIRAGE_NIVEAU2_ETAT),
 }
 
 # Heartbeat -> carte
@@ -42,7 +53,7 @@ HEARTBEATS = {
 
 
 def carte_de_place(place: str) -> str:
-    """Carte qui commande la DEL d'une place : "E1.x" -> BAS, "E2.x" -> HAUT."""
+    """Carte qui commande la DEL d'une place : "E1.x" -> BORNE, "E2.x" -> BAS."""
     return DEL_CARTES[config.PLACES[place]["niveau"]][0]
 
 

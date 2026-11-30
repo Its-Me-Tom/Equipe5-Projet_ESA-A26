@@ -1,17 +1,17 @@
 """T07-01 — DEL étage 1.
 
-Essai (énoncé T07) : chacune des 7 sorties du STM32 Bas est commandée
+Essai (énoncé T07) : chacune des 7 sorties du STM32 Borne est commandée
 séparément. Toutes les places de l'étage sont mises au vert, puis chaque
 place passe au rouge SEULE, une à la fois, et revient au vert.
 
 Ce que le terminal montre : chaque trame DEL_PLACE_CMD (0x340) envoyée,
-chaque accusé du STM32 Bas (0x341) décodé, et en simulation la couleur
+chaque accusé du STM32 Borne (0x341) décodé, et en simulation la couleur
 de chaque DEL vue par le faux STM32.
 
 Matériel minimal
-    MATERIEL_REEL = False : aucun (faux STM32 Bas).
+    MATERIEL_REEL = False : aucun (faux STM32 Borne).
     MATERIEL_REEL = True  : HAT CAN du PCB-10 (can0 à 500 kbit/s) +
-                            STM32 Bas avec son code DEL (accusés 0x341).
+                            STM32 Borne avec son code DEL (accusés 0x341).
                             Les autres STM32 ne sont pas nécessaires.
     PLACES_A_TESTER permet de limiter l'essai à quelques DEL.
 
@@ -34,7 +34,7 @@ from src.simulation.faux_stm32 import FauxStm32
 # ----------------------------------------------------------------------
 # RÉGLAGES DU TEST (modifiez ici)
 # ----------------------------------------------------------------------
-MATERIEL_REEL = True       # True = vrai bus can0 + vrai STM32 Bas | False = simulation
+MATERIEL_REEL = True       # True = vrai bus can0 + vrai STM32 Borne | False = simulation
 PLACES_A_TESTER = ["E1.1", "E1.2", "E1.3", "E1.4", "E1.5", "E1.6", "E1.7"]
 
 # lancer_tous_les_tests.py force la simulation (ESA_SIMULATION=1) sans modifier les réglages
@@ -214,8 +214,8 @@ NOMS_CAN = {
     0x200: "ELEVATION_ETAT", 0x210: "ROTATION_ETAT", 0x220: "BRAS_ETAT",
     0x300: "IR_BAS_CHANGEMENT", 0x301: "IR_BAS_COMPLET", 0x302: "IR_LECTURE_CMD",
     0x310: "IR_ENTREE_CHANGEMENT", 0x311: "IR_ENTREE_COMPLET",
-    0x340: "DEL_PLACE_CMD", 0x341: "DEL_BAS_ETAT", 0x342: "DEL_HAUT_ETAT",
-    0x350: "ECLAIRAGE_BAS_ETAT", 0x351: "ECLAIRAGE_HAUT_ETAT", 0x352: "ECLAIRAGE_BORNE_ETAT",
+    0x340: "DEL_PLACE_CMD", 0x341: "DEL_ETAGE1_ETAT", 0x342: "DEL_ETAGE2_ETAT",
+    0x350: "ECLAIRAGE_NIVEAU0_ETAT", 0x351: "ECLAIRAGE_NIVEAU1_ETAT", 0x352: "ECLAIRAGE_NIVEAU2_ETAT",
 }
 ACTIONS_CAN = {
     0x100: {0: "arrêt", 1: "déplacer", 3: "soulever", 4: "abaisser"},
@@ -373,8 +373,8 @@ class BancCan:
 # ======================================================================
 # ESSAI
 # ======================================================================
-titre("T07-01 — DEL de l'étage 1 (STM32 Bas)",
-      "MATÉRIEL RÉEL : can0 + STM32 Bas" if MATERIEL_REEL else "SIMULATION : faux STM32 sur bus virtuel")
+titre("T07-01 — DEL de l'étage 1 (STM32 Borne)",
+      "MATÉRIEL RÉEL : can0 + STM32 Borne" if MATERIEL_REEL else "SIMULATION : faux STM32 sur bus virtuel")
 
 banc = BancCan({"del_niveau1"} if MATERIEL_REEL else None)
 eclairage = GestionEclairage(banc.can, horloge=banc.horloge)
@@ -401,7 +401,7 @@ for place in PLACES_A_TESTER:
     info(f"--- {place} (DEL n° {numero}) au rouge")
     eclairage.definir_etat_place(place, "OCCUPE")
     banc.executer(2, jusqua=lambda: tout_confirme([place]))
-    verifier(f"{place} : accusé « appliqué » du STM32 Bas", eclairage.confirmations[place], True)
+    verifier(f"{place} : accusé « appliqué » du STM32 Borne", eclairage.confirmations[place], True)
     verifier(f"{place} : trame envoyée (place, R, V, B, mode)", banc.trames(proto.DEL_PLACE_CMD)[-1][1:6],
              [numero, 255, 0, 0, 0])
 
@@ -420,7 +420,7 @@ info(f"Numéros de place envoyés dans les trames 0x340 : {numeros}")
 verifier("Numéros de place envoyés (1 à 7)", numeros,
          sorted(config.PLACES[place]["numero"] for place in PLACES_A_TESTER))
 accuses = sorted({identifiant for identifiant, _ in banc.recues if identifiant in (0x341, 0x342)})
-verifier("Accusés reçus seulement du STM32 Bas (0x341)", accuses, [0x341])
+verifier("Accusés reçus seulement du STM32 Borne (0x341)", accuses, [0x341])
 verifier("Toutes les DEL revenues au vert : accusées", tout_confirme(PLACES_A_TESTER), True)
 if not MATERIEL_REEL:
     banc.afficher_del([config.PLACES[place]["numero"] for place in PLACES_A_TESTER])

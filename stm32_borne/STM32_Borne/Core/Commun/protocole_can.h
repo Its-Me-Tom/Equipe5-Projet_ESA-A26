@@ -97,11 +97,22 @@
 /* ------------------------------------------------------------------------- */
 #define ECLAIRAGE_CMD           0x130U  /* RPi -> Bas/Haut/Borne, DLC 5 : séq., niveau, R, V, B */
 #define DEL_PLACE_CMD           0x340U  /* RPi -> Bas/Haut, DLC 6 : séq., place, R, V, B, mode   */
-#define DEL_BAS_ETAT            0x341U  /* Bas  — DLC 3 : séquence, place, résultat  */
-#define DEL_HAUT_ETAT           0x342U  /* Haut — DLC 3 : séquence, place, résultat  */
-#define ECLAIRAGE_BAS_ETAT      0x350U  /* Bas  — DLC 3 : séquence, niveau, résultat */
-#define ECLAIRAGE_HAUT_ETAT     0x351U  /* Haut */
-#define ECLAIRAGE_BORNE_ETAT    0x352U  /* Borne */
+#define DEL_BAS_ETAT            0x341U  /* DLC 3 : séquence, place, résultat  */
+#define DEL_HAUT_ETAT           0x342U  /* DLC 3 : séquence, place, résultat  */
+#define ECLAIRAGE_BAS_ETAT      0x350U  /* DLC 3 : séquence, niveau, résultat */
+#define ECLAIRAGE_HAUT_ETAT     0x351U
+#define ECLAIRAGE_BORNE_ETAT    0x352U
+
+/* Noms par étage et par niveau (mêmes valeurs, aucune trame ne change).
+ * Les noms ci-dessus sont ceux du document v1.6 (répartition Bas / Haut /
+ * Borne de la fiche T07). L'équipe 5 a placé chaque plaque sur la carte la
+ * plus proche (voir carte_config.h) : ces noms disent ce que la trame
+ * représente, peu importe la carte qui l'envoie. */
+#define DEL_ETAGE1_ETAT         DEL_BAS_ETAT            /* places 1-7,  STM32 Borne */
+#define DEL_ETAGE2_ETAT         DEL_HAUT_ETAT           /* places 8-14, STM32 Bas   */
+#define ECLAIRAGE_NIVEAU0_ETAT  ECLAIRAGE_BAS_ETAT      /* niveau 0,    STM32 Borne */
+#define ECLAIRAGE_NIVEAU1_ETAT  ECLAIRAGE_HAUT_ETAT     /* niveau 1,    STM32 Bas   */
+#define ECLAIRAGE_NIVEAU2_ETAT  ECLAIRAGE_BORNE_ETAT    /* niveau 2,    STM32 Haut  */
 
 /* Mode d'une DEL de place (DB5 de DEL_PLACE_CMD) */
 #define DEL_MODE_FIXE           0U

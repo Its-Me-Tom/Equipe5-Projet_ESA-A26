@@ -197,8 +197,8 @@ NOMS_CAN = {
     0x200: "ELEVATION_ETAT", 0x210: "ROTATION_ETAT", 0x220: "BRAS_ETAT",
     0x300: "IR_BAS_CHANGEMENT", 0x301: "IR_BAS_COMPLET", 0x302: "IR_LECTURE_CMD",
     0x310: "IR_ENTREE_CHANGEMENT", 0x311: "IR_ENTREE_COMPLET",
-    0x340: "DEL_PLACE_CMD", 0x341: "DEL_BAS_ETAT", 0x342: "DEL_HAUT_ETAT",
-    0x350: "ECLAIRAGE_BAS_ETAT", 0x351: "ECLAIRAGE_HAUT_ETAT", 0x352: "ECLAIRAGE_BORNE_ETAT",
+    0x340: "DEL_PLACE_CMD", 0x341: "DEL_ETAGE1_ETAT", 0x342: "DEL_ETAGE2_ETAT",
+    0x350: "ECLAIRAGE_NIVEAU0_ETAT", 0x351: "ECLAIRAGE_NIVEAU1_ETAT", 0x352: "ECLAIRAGE_NIVEAU2_ETAT",
 }
 ACTIONS_CAN = {
     0x100: {0: "arrêt", 1: "déplacer", 3: "soulever", 4: "abaisser"},
@@ -382,14 +382,14 @@ verifier("Niveau, R, V, B", trame[1:5], [1, 200, 200, 200])
 
 etape("3. Adressage des cartes")
 tableau(["place", "DEL n°", "STM32"], [[nom, place["numero"], carte_de_place(nom)] for nom, place in config.PLACES.items()])
-verifier("E1.x -> STM32 Bas", {carte_de_place(f"E1.{i}") for i in range(1, 8)}, {"BAS"})
-verifier("E2.x -> STM32 Haut", {carte_de_place(f"E2.{i}") for i in range(1, 8)}, {"HAUT"})
+verifier("E1.x -> STM32 Borne", {carte_de_place(f"E1.{i}") for i in range(1, 8)}, {"BORNE"})
+verifier("E2.x -> STM32 Bas", {carte_de_place(f"E2.{i}") for i in range(1, 8)}, {"BAS"})
 verifier("Numéros globaux 1 à 14, sans doublon", sorted(p["numero"] for p in config.PLACES.values()), list(range(1, 15)))
 
 etape("4. Accusés « appliqué »")
-verifier("E2.3 : accusé du Haut (0x342)", (eclairage.confirmations["E2.3"], 0x342 in [i for i, _ in banc.recues]),
+verifier("E2.3 : accusé du Bas (0x342)", (eclairage.confirmations["E2.3"], 0x342 in [i for i, _ in banc.recues]),
          (True, True))
-verifier("Niveau 1 : accusé du Haut (0x351)", (eclairage.confirmations["niveau 1"], 0x351 in [i for i, _ in banc.recues]),
+verifier("Niveau 1 : accusé du Bas (0x351)", (eclairage.confirmations["niveau 1"], 0x351 in [i for i, _ in banc.recues]),
          (True, True))
 
 etape("5. Pas de blocage : l'appel revient avant l'accusé")

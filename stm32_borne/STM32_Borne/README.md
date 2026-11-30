@@ -56,8 +56,9 @@ interruption, pas de `HAL_Delay()` dans la boucle principale.
   PCB-11. PE3 (CS de l'accéléromètre) reste haute. PE0 (OE du PCB-11) ne
   doit jamais être mise à 0.
 - DEL paires : places. DEL impaires : éclairage blanc.
-- Bas : places 1-7, niveau 0. Haut : places 8-14, niveau 1.
-  Borne : niveau 2, DEL paires en décoration (`T07_DISCO`).
+- Chaque carte pilote la plaque la plus proche (choix de l'équipe 5) :
+  Borne = places 1-7 et niveau 0; Bas = places 8-14 et niveau 1;
+  Haut = toit, niveau 2, DEL paires en décoration (`T07_DISCO`).
 - `T07_MODE_DEMO = 1` dans `carte_config.h` : démonstration sans RPi.
 - DEL de la Discovery (sauf sur le Haut) : vert = heartbeat,
   orange = RPi présent, rouge = erreur CAN.

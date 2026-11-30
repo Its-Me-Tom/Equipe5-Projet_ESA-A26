@@ -23,10 +23,11 @@ import can
 from src import config
 from src.hardware import protocole_can as proto
 
-# Fonctions de chaque STM32
-FONCTIONS_HAUT = {"moteurs", "ir_rampe", "del_niveau2", "eclairage_niveau1", "systeme_haut"}
-FONCTIONS_BAS = {"ir_places", "del_niveau1", "eclairage_niveau0", "systeme_bas"}
-FONCTIONS_BORNE = {"eclairage_niveau2", "systeme_borne"}
+# Fonctions de chaque STM32 (T07 : chaque carte pilote la plaque la plus
+# proche, voir src/models/t07_gestion_eclairage.py)
+FONCTIONS_HAUT = {"moteurs", "ir_rampe", "eclairage_niveau2", "systeme_haut"}
+FONCTIONS_BAS = {"ir_places", "del_niveau2", "eclairage_niveau1", "systeme_bas"}
+FONCTIONS_BORNE = {"del_niveau1", "eclairage_niveau0", "systeme_borne"}
 TOUTES_LES_FONCTIONS = FONCTIONS_HAUT | FONCTIONS_BAS | FONCTIONS_BORNE
 
 # « systeme_xxx » = heartbeat, réponse au réarmement et verrouillage de la carte
@@ -37,11 +38,17 @@ HEARTBEATS = {"HAUT": proto.HEARTBEAT_HAUT, "BAS": proto.HEARTBEAT_BAS,
 REARMEMENTS = {"HAUT": proto.REARMEMENT_HAUT, "BAS": proto.REARMEMENT_BAS,
                "BORNE": proto.REARMEMENT_BORNE}
 
+# DEL des places : étage -> (fonction, carte, ID de l'accusé, première place)
+DELS = {
+    1: ("del_niveau1", "BORNE", proto.DEL_ETAGE1_ETAT, 1),
+    2: ("del_niveau2", "BAS", proto.DEL_ETAGE2_ETAT, 8),
+}
+
 # Éclairage : niveau -> (fonction, carte, ID de l'accusé)
 ECLAIRAGES = {
-    0: ("eclairage_niveau0", "BAS", proto.ECLAIRAGE_BAS_ETAT),
-    1: ("eclairage_niveau1", "HAUT", proto.ECLAIRAGE_HAUT_ETAT),
-    2: ("eclairage_niveau2", "BORNE", proto.ECLAIRAGE_BORNE_ETAT),
+    0: ("eclairage_niveau0", "BORNE", proto.ECLAIRAGE_NIVEAU0_ETAT),
+    1: ("eclairage_niveau1", "BAS", proto.ECLAIRAGE_NIVEAU1_ETAT),
+    2: ("eclairage_niveau2", "HAUT", proto.ECLAIRAGE_NIVEAU2_ETAT),
 }
 
 
@@ -178,11 +185,10 @@ class FauxStm32:
 
     def redemarrer(self, carte: str):
         """Simule le redémarrage d'un STM32 : sa mémoire RAM est perdue."""
-        if carte in ("BAS", "HAUT"):
-            premiere = 1 if carte == "BAS" else 8
-
-            for numero in range(premiere, premiere + 7):
-                self.del_places.pop(numero, None)
+        for fonction, carte_del, accuse, premiere in DELS.values():
+            if carte_del == carte:
+                for numero in range(premiere, premiere + 7):
+                    self.del_places.pop(numero, None)
 
         for niveau, (fonction, carte_eclairage, accuse) in ECLAIRAGES.items():
             if carte_eclairage == carte:
@@ -235,13 +241,13 @@ class FauxStm32:
             self._traiter_eclairage(data)
 
     def _traiter_del(self, data: list):
-        """DEL_PLACE_CMD : places 1-7 -> Bas, 8-14 -> Haut."""
+        """DEL_PLACE_CMD : places 1-7 -> Borne, 8-14 -> Bas (voir DELS)."""
         sequence, numero = data[0], data[1]
 
         if 1 <= numero <= 7:
-            fonction, accuse = "del_niveau1", proto.DEL_BAS_ETAT
+            fonction, _, accuse, _ = DELS[1]
         elif 8 <= numero <= 14:
-            fonction, accuse = "del_niveau2", proto.DEL_HAUT_ETAT
+            fonction, _, accuse, _ = DELS[2]
         else:
             return      # aucune carte n'a cette place : aucune réponse
 
@@ -256,7 +262,7 @@ class FauxStm32:
         self.envoyer(accuse, [sequence, numero, int(valide)])
 
     def _traiter_eclairage(self, data: list):
-        """ECLAIRAGE_CMD : niveau 0 -> Bas, 1 -> Haut, 2 -> Borne."""
+        """ECLAIRAGE_CMD : niveau 0 -> Borne, 1 -> Bas, 2 -> Haut (voir ECLAIRAGES)."""
         sequence, niveau = data[0], data[1]
 
         if niveau not in ECLAIRAGES:

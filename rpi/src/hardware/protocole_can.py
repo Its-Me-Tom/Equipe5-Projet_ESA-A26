@@ -84,11 +84,22 @@ IR_ENTREE_COMPLET = 0x311       # Haut — DLC 3 : état, compteur, validité
 ECLAIRAGE_CMD = 0x130           # RPi -> Bas/Haut/Borne, DLC 5 : séq., niveau, R, V, B
 DEL_PLACE_CMD = 0x340           # RPi -> Bas/Haut, DLC 6 : séq., place, R, V, B, mode
 
-DEL_BAS_ETAT = 0x341            # Bas  — DLC 3 : séquence, place, résultat
-DEL_HAUT_ETAT = 0x342           # Haut — DLC 3 : séquence, place, résultat
-ECLAIRAGE_BAS_ETAT = 0x350      # Bas  — DLC 3 : séquence, niveau, résultat
-ECLAIRAGE_HAUT_ETAT = 0x351     # Haut
-ECLAIRAGE_BORNE_ETAT = 0x352    # Borne
+DEL_BAS_ETAT = 0x341            # DLC 3 : séquence, place, résultat
+DEL_HAUT_ETAT = 0x342           # DLC 3 : séquence, place, résultat
+ECLAIRAGE_BAS_ETAT = 0x350      # DLC 3 : séquence, niveau, résultat
+ECLAIRAGE_HAUT_ETAT = 0x351
+ECLAIRAGE_BORNE_ETAT = 0x352
+
+# Noms par étage et par niveau (mêmes valeurs, aucune trame ne change).
+# Les noms ci-dessus sont ceux du document v1.6, qui donne la répartition
+# Bas / Haut / Borne de la fiche T07. L'équipe 5 a déplacé les plaques
+# selon la position des cartes (voir src/models/t07_gestion_eclairage.py) :
+# ces noms disent ce que la trame représente, peu importe la carte.
+DEL_ETAGE1_ETAT = DEL_BAS_ETAT              # accusé des places 1-7   (STM32 Borne)
+DEL_ETAGE2_ETAT = DEL_HAUT_ETAT             # accusé des places 8-14  (STM32 Bas)
+ECLAIRAGE_NIVEAU0_ETAT = ECLAIRAGE_BAS_ETAT     # éclairage niveau 0  (STM32 Borne)
+ECLAIRAGE_NIVEAU1_ETAT = ECLAIRAGE_HAUT_ETAT    # éclairage niveau 1  (STM32 Bas)
+ECLAIRAGE_NIVEAU2_ETAT = ECLAIRAGE_BORNE_ETAT   # éclairage niveau 2  (STM32 Haut)
 
 # Résultat des accusés de T07 (DB2)
 ACCUSE_REFUSE = 0

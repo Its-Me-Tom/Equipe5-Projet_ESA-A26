@@ -1,17 +1,17 @@
 """T07-07 — Redémarrage d'un STM32.
 
-Essai (énoncé T07) : après le redémarrage du STM32 Bas, ses DEL et son
+Essai (énoncé T07) : après le redémarrage du STM32 Borne, ses DEL et son
 éclairage sont perdus (RAM); le RPi le voit dans le heartbeat (état
 « initialisation ») et réapplique toutes les consignes de CETTE carte,
 sans toucher aux autres.
 
-Ce que le terminal montre : le journal de T07, les heartbeats du Bas
+Ce que le terminal montre : le journal de T07, les heartbeats de la Borne
 autour du redémarrage, et les trames renvoyées.
 
 Matériel minimal
-    MATERIEL_REEL = False : aucun (le faux STM32 Bas « redémarre »).
-    MATERIEL_REEL = True  : HAT CAN + STM32 Bas avec son code DEL, son
-                            éclairage et son heartbeat 0x042 (état 0 au
+    MATERIEL_REEL = False : aucun (le faux STM32 Borne « redémarre »).
+    MATERIEL_REEL = True  : HAT CAN + STM32 Borne avec son code DEL, son
+                            éclairage et son heartbeat 0x043 (état 0 au
                             démarrage). L'opérateur appuie sur RESET.
 
 Exécution : python3 test_t07_07_redemarrage.py
@@ -34,7 +34,7 @@ from src.simulation.faux_stm32 import FauxStm32
 # ----------------------------------------------------------------------
 # RÉGLAGES DU TEST (modifiez ici)
 # ----------------------------------------------------------------------
-MATERIEL_REEL = True       # True = vrai bus can0 + vrai STM32 Bas (bouton RESET) | False = simulation
+MATERIEL_REEL = True       # True = vrai bus can0 + vrai STM32 Borne (bouton RESET) | False = simulation
 
 # lancer_tous_les_tests.py force la simulation (ESA_SIMULATION=1) sans modifier les réglages
 if os.environ.get("ESA_SIMULATION") == "1":
@@ -213,8 +213,8 @@ NOMS_CAN = {
     0x200: "ELEVATION_ETAT", 0x210: "ROTATION_ETAT", 0x220: "BRAS_ETAT",
     0x300: "IR_BAS_CHANGEMENT", 0x301: "IR_BAS_COMPLET", 0x302: "IR_LECTURE_CMD",
     0x310: "IR_ENTREE_CHANGEMENT", 0x311: "IR_ENTREE_COMPLET",
-    0x340: "DEL_PLACE_CMD", 0x341: "DEL_BAS_ETAT", 0x342: "DEL_HAUT_ETAT",
-    0x350: "ECLAIRAGE_BAS_ETAT", 0x351: "ECLAIRAGE_HAUT_ETAT", 0x352: "ECLAIRAGE_BORNE_ETAT",
+    0x340: "DEL_PLACE_CMD", 0x341: "DEL_ETAGE1_ETAT", 0x342: "DEL_ETAGE2_ETAT",
+    0x350: "ECLAIRAGE_NIVEAU0_ETAT", 0x351: "ECLAIRAGE_NIVEAU1_ETAT", 0x352: "ECLAIRAGE_NIVEAU2_ETAT",
 }
 ACTIONS_CAN = {
     0x100: {0: "arrêt", 1: "déplacer", 3: "soulever", 4: "abaisser"},
@@ -372,10 +372,10 @@ class BancCan:
 # ======================================================================
 # ESSAI
 # ======================================================================
-titre("T07-07 — Redémarrage du STM32 Bas",
-      "MATÉRIEL RÉEL : can0 + STM32 Bas" if MATERIEL_REEL else "SIMULATION : faux STM32 sur bus virtuel")
+titre("T07-07 — Redémarrage du STM32 Borne",
+      "MATÉRIEL RÉEL : can0 + STM32 Borne" if MATERIEL_REEL else "SIMULATION : faux STM32 sur bus virtuel")
 
-banc = BancCan({"del_niveau1", "eclairage_niveau0", "systeme_bas"} if MATERIEL_REEL else None)
+banc = BancCan({"del_niveau1", "eclairage_niveau0", "systeme_borne"} if MATERIEL_REEL else None)
 journal = []
 
 
@@ -400,27 +400,27 @@ banc.executer(2)
 verifier("Consignes de l'étage 1 accusées", all(eclairage.confirmations[f"E1.{i}"] for i in range(1, 8)), True)
 verifier("Éclairage du niveau 0 accusé", eclairage.confirmations["niveau 0"], True)
 
-etape("2. Redémarrage du STM32 Bas")
+etape("2. Redémarrage du STM32 Borne")
 del_avant, eclairage_avant = len(banc.trames(proto.DEL_PLACE_CMD)), len(banc.trames(proto.ECLAIRAGE_CMD))
-heartbeats_bas = len([1 for i, _ in banc.recues if i == proto.HEARTBEAT_BAS])
+heartbeats_borne = len([1 for i, _ in banc.recues if i == proto.HEARTBEAT_BORNE])
 
 if MATERIEL_REEL:
-    consigne("Appuyez sur RESET du STM32 Bas (20 s)")
-    detecte = banc.executer(20, jusqua=lambda: "T07 : consignes renvoyées au STM32 BAS" in journal)
+    consigne("Appuyez sur RESET du STM32 Borne (20 s)")
+    detecte = banc.executer(20, jusqua=lambda: "T07 : consignes renvoyées au STM32 BORNE" in journal)
 else:
-    banc.faux_stm32.redemarrer("BAS")
-    info("Le faux STM32 Bas redémarre : sa mémoire de DEL et d'éclairage est effacée")
-    verifier("Mémoire du Bas perdue (DEL 1 à 7)", [n for n in banc.faux_stm32.del_places if n <= 7], [])
-    detecte = banc.executer(3, jusqua=lambda: "T07 : consignes renvoyées au STM32 BAS" in journal)
+    banc.faux_stm32.redemarrer("BORNE")
+    info("Le faux STM32 Borne redémarre : sa mémoire de DEL et d'éclairage est effacée")
+    verifier("Mémoire de la Borne perdue (DEL 1 à 7)", [n for n in banc.faux_stm32.del_places if n <= 7], [])
+    detecte = banc.executer(3, jusqua=lambda: "T07 : consignes renvoyées au STM32 BORNE" in journal)
 
-recus_bas = [d for i, d in banc.recues if i == proto.HEARTBEAT_BAS][heartbeats_bas:]
-info("Heartbeats du Bas (0x042) reçus depuis : " +
-     ", ".join(ETATS_HEARTBEAT.get(d[1], str(d[1])) for d in recus_bas[:6]))
-verifier("Redémarrage détecté par le heartbeat", "T07 : redémarrage du STM32 BAS détecté" in journal, True)
-verifier("Consignes renvoyées au STM32 Bas", detecte, True)
+recus_borne = [d for i, d in banc.recues if i == proto.HEARTBEAT_BORNE][heartbeats_borne:]
+info("Heartbeats de la Borne (0x043) reçus depuis : " +
+     ", ".join(ETATS_HEARTBEAT.get(d[1], str(d[1])) for d in recus_borne[:6]))
+verifier("Redémarrage détecté par le heartbeat", "T07 : redémarrage du STM32 BORNE détecté" in journal, True)
+verifier("Consignes renvoyées au STM32 Borne", detecte, True)
 banc.executer(2)
 
-etape("3. Seules les consignes du Bas sont renvoyées")
+etape("3. Seules les consignes de la Borne sont renvoyées")
 renvoyees = banc.trames(proto.DEL_PLACE_CMD)[del_avant:]
 verifier("DEL renvoyées : places 1 à 7 seulement", sorted({donnees[1] for donnees in renvoyees}), [1, 2, 3, 4, 5, 6, 7])
 eclairages_renvoyes = banc.trames(proto.ECLAIRAGE_CMD)[eclairage_avant:]

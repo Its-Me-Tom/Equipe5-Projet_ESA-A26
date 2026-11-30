@@ -110,31 +110,37 @@
  * actuelle de l'équipe, à confirmer : point 3 de la fiche T07). */
 #define T07_ETAT_SUR_PERTE_RPI    0
 
-/* Rôle de la plaque pilotée par cette carte (fiche T07, section 2) */
-#if CARTE == CARTE_BAS
-  /* Plaque du niveau 1 : places 1 à 7 dessus, éclairage du niveau 0 dessous */
+/* Rôle de la plaque pilotée par cette carte.
+ * Répartition de l'équipe 5 : chaque STM32 pilote la plaque la plus proche
+ * (la fiche T07 v1.1 donnait Bas / Haut / Borne). Les trames ne changent
+ * pas. Le RPi doit avoir la même répartition : DEL_CARTES et
+ * ECLAIRAGE_CARTES dans rpi/src/models/t07_gestion_eclairage.py. */
+#if CARTE == CARTE_BORNE
+  /* Sous le stationnement, plaque de l'étage 1 :
+   * places 1 à 7 dessus, éclairage du niveau 0 dessous */
   #define T07_A_DES_PLACES        1
   #define T07_PREMIERE_PLACE      1U
   #define T07_NIVEAU_ECLAIRAGE    0U
-  #define T07_ID_ACCUSE_DEL       DEL_BAS_ETAT
-  #define T07_ID_ACCUSE_ECLAIRAGE ECLAIRAGE_BAS_ETAT
+  #define T07_ID_ACCUSE_DEL       DEL_ETAGE1_ETAT
+  #define T07_ID_ACCUSE_ECLAIRAGE ECLAIRAGE_NIVEAU0_ETAT
   #define T07_DISCO               0      /* inutilisé : les DEL paires sont des places */
-#elif CARTE == CARTE_HAUT
-  /* Plaque du niveau 2 : places 8 à 14 dessus, éclairage du niveau 1 dessous */
+#elif CARTE == CARTE_BAS
+  /* Au milieu, plaque de l'étage 2 :
+   * places 8 à 14 dessus, éclairage du niveau 1 dessous */
   #define T07_A_DES_PLACES        1
   #define T07_PREMIERE_PLACE      8U
   #define T07_NIVEAU_ECLAIRAGE    1U
-  #define T07_ID_ACCUSE_DEL       DEL_HAUT_ETAT
-  #define T07_ID_ACCUSE_ECLAIRAGE ECLAIRAGE_HAUT_ETAT
+  #define T07_ID_ACCUSE_DEL       DEL_ETAGE2_ETAT
+  #define T07_ID_ACCUSE_ECLAIRAGE ECLAIRAGE_NIVEAU1_ETAT
   #define T07_DISCO               0      /* inutilisé : les DEL paires sont des places */
-#elif CARTE == CARTE_BORNE
-  /* Plaque du toit : aucune place dessus, éclairage du niveau 2 dessous.
-   * Les DEL paires ne servent qu'à la décoration. */
+#elif CARTE == CARTE_HAUT
+  /* Tout en haut, plaque du toit : aucune place dessus, éclairage du
+   * niveau 2 dessous. Les DEL paires ne servent qu'à la décoration. */
   #define T07_A_DES_PLACES        0
   #define T07_PREMIERE_PLACE      0U
   #define T07_NIVEAU_ECLAIRAGE    2U
-  #define T07_ID_ACCUSE_DEL       0U     /* la Borne ne répond pas à DEL_PLACE_CMD */
-  #define T07_ID_ACCUSE_ECLAIRAGE ECLAIRAGE_BORNE_ETAT
+  #define T07_ID_ACCUSE_DEL       0U     /* le Haut ne répond pas à DEL_PLACE_CMD */
+  #define T07_ID_ACCUSE_ECLAIRAGE ECLAIRAGE_NIVEAU2_ETAT
   #define T07_DISCO               1      /* 1 = arc-en-ciel sur les DEL paires, 0 = éteintes */
 #endif
 

@@ -2,9 +2,9 @@
 
 Essai (énoncé T07) : chaque STM32 applique l'intensité 0-255 à son niveau;
 la commande envoie rouge = vert = bleu (du blanc).
-    niveau 0 -> STM32 Bas   (accusé 0x350)
-    niveau 1 -> STM32 Haut  (accusé 0x351)
-    niveau 2 -> STM32 Borne (accusé 0x352)
+    niveau 0 -> STM32 Borne (accusé 0x350)
+    niveau 1 -> STM32 Bas   (accusé 0x351)
+    niveau 2 -> STM32 Haut  (accusé 0x352)
 
 Ce que le terminal montre : chaque trame ECLAIRAGE_CMD (0x130) et son
 accusé décodés, et en simulation l'intensité appliquée par le faux STM32.
@@ -12,7 +12,7 @@ accusé décodés, et en simulation l'intensité appliquée par le faux STM32.
 Matériel minimal
     MATERIEL_REEL = False : aucun (faux STM32).
     MATERIEL_REEL = True  : HAT CAN + SEULEMENT les STM32 des niveaux de
-                            NIVEAUX_A_TESTER (ex. [0] = STM32 Bas seul).
+                            NIVEAUX_A_TESTER (ex. [0] = STM32 Borne seul).
 
 Exécution : python3 test_t07_03_eclairage_blanc.py
 """
@@ -215,8 +215,8 @@ NOMS_CAN = {
     0x200: "ELEVATION_ETAT", 0x210: "ROTATION_ETAT", 0x220: "BRAS_ETAT",
     0x300: "IR_BAS_CHANGEMENT", 0x301: "IR_BAS_COMPLET", 0x302: "IR_LECTURE_CMD",
     0x310: "IR_ENTREE_CHANGEMENT", 0x311: "IR_ENTREE_COMPLET",
-    0x340: "DEL_PLACE_CMD", 0x341: "DEL_BAS_ETAT", 0x342: "DEL_HAUT_ETAT",
-    0x350: "ECLAIRAGE_BAS_ETAT", 0x351: "ECLAIRAGE_HAUT_ETAT", 0x352: "ECLAIRAGE_BORNE_ETAT",
+    0x340: "DEL_PLACE_CMD", 0x341: "DEL_ETAGE1_ETAT", 0x342: "DEL_ETAGE2_ETAT",
+    0x350: "ECLAIRAGE_NIVEAU0_ETAT", 0x351: "ECLAIRAGE_NIVEAU1_ETAT", 0x352: "ECLAIRAGE_NIVEAU2_ETAT",
 }
 ACTIONS_CAN = {
     0x100: {0: "arrêt", 1: "déplacer", 3: "soulever", 4: "abaisser"},
@@ -374,7 +374,7 @@ class BancCan:
 # ======================================================================
 # ESSAI
 # ======================================================================
-CARTES_ECLAIRAGE = {0: ("Bas", 0x350), 1: ("Haut", 0x351), 2: ("Borne", 0x352)}
+CARTES_ECLAIRAGE = {0: ("Borne", 0x350), 1: ("Bas", 0x351), 2: ("Haut", 0x352)}
 
 titre("T07-03 — Éclairage blanc des niveaux 0, 1 et 2",
       f"MATÉRIEL RÉEL : can0 + STM32 des niveaux {NIVEAUX_A_TESTER}" if MATERIEL_REEL

@@ -12,9 +12,10 @@
  *    - DEL paires (dessus) : témoins RGB des 7 places de la plaque;
  *    - DEL impaires (dessous) : éclairage blanc du niveau sous la plaque.
  *  Le rôle de la plaque dépend de la carte (voir carte_config.h) :
- *    Bas   : places 1 à 7,  éclairage du niveau 0;
- *    Haut  : places 8 à 14, éclairage du niveau 1;
- *    Borne : toit sans places (DEL paires en déco), éclairage du niveau 2.
+ *    Borne (sous le stationnement) : places 1 à 7,  éclairage du niveau 0;
+ *    Bas   (au milieu)             : places 8 à 14, éclairage du niveau 1;
+ *    Haut  (tout en haut)          : toit sans places (DEL paires en déco),
+ *                                    éclairage du niveau 2.
  *
  *  Utilisation dans main.c :
  *    LED_Init();               une fois, avant CanEsa_Init()
