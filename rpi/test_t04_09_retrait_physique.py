@@ -7,13 +7,19 @@ paiement.
 Ce que le terminal montre : chaque transition demandée par T12 (simulé),
 la réponse de T04 et le tableau des transactions.
 
-Matériel minimal : aucun.
+Matériel minimal
+    MATERIEL_REEL = False : aucun (cartes fictives, fichiers temporaires).
+    MATERIEL_REEL = True  : lecteur RFID ID-12LA (config.PORT_RFID) et
+                            une puce, qui jouent la carte A.
+                            Les comptes restent dans des fichiers
+                            temporaires : data/ n'est jamais touché.
 
 Exécution : python3 test_t04_09_retrait_physique.py
 """
 
 
 import atexit
+import os
 import shutil
 import sys
 import tempfile
@@ -21,12 +27,23 @@ import time
 from pathlib import Path
 
 from src import config
-from src.format_carte import carte_vers_texte
+from src.format_carte import carte_vers_texte, decrire_carte
+from src.hardware.t02_lecteur_rfid import LecteurRFID
 from src.horloge import Horloge
 from src.models.t02_fichier_comptes import FichierComptes
 from src.models.t02_gestion_comptes import GestionComptes
 from src.models.t04_gestion_transactions import GestionTransactions
 from src.views.formatage import formater_transaction
+
+
+# ----------------------------------------------------------------------
+# RÉGLAGES DU TEST (modifiez ici)
+# ----------------------------------------------------------------------
+MATERIEL_REEL = True       # True = la carte A = vraies puces passées au lecteur RFID | False = simulation
+
+# lancer_tous_les_tests.py force la simulation (ESA_SIMULATION=1) sans modifier les réglages
+if os.environ.get("ESA_SIMULATION") == "1":
+    MATERIEL_REEL = False
 
 
 # ======================================================================
@@ -167,6 +184,54 @@ COMPTES_DEPART = {TXT_A: 2500, TXT_B: 1000, TXT_C: 0}
 NOMS_DEPART = {TXT_A: "Carte A", TXT_B: "Carte B", TXT_C: "Carte C"}
 
 
+# ---------- Vraies puces (MATERIEL_REEL = True) ----------
+# En mode réel, les cartes A, B, C sont remplacées par de vraies puces lues
+# par l'ID-12LA. Les comptes restent dans le dossier temporaire, avec les
+# mêmes soldes de départ : le test peut donc vérifier des valeurs exactes.
+def utiliser_cartes(carte_a: int, carte_b: int, carte_c: int):
+    """Donne ces identifiants aux cartes A, B et C (soldes de départ inchangés)."""
+    global CARTE_A, CARTE_B, CARTE_C, TXT_A, TXT_B, TXT_C, COMPTES_DEPART, NOMS_DEPART
+    CARTE_A, CARTE_B, CARTE_C = carte_a, carte_b, carte_c
+    TXT_A, TXT_B, TXT_C = (carte_vers_texte(c) for c in (CARTE_A, CARTE_B, CARTE_C))
+    COMPTES_DEPART = {TXT_A: 2500, TXT_B: 1000, TXT_C: 0}
+    NOMS_DEPART = {TXT_A: "Carte A", TXT_B: "Carte B", TXT_C: "Carte C"}
+
+
+def lire_vraies_puces(roles: list) -> list:
+    """Demande une puce différente pour chaque rôle (ex. ["A", "C"]) au vrai lecteur.
+
+    Retourne leurs identifiants dans le même ordre. Le lecteur est ouvert le
+    temps de la lecture seulement. Arrête le test si une puce manque.
+    """
+    lecteur = LecteurRFID(simuler=False, horloge=Horloge())
+
+    if not lecteur.connecter():
+        arreter_test(lecteur.derniere_erreur)
+
+    info(f"Lecteur ouvert : {config.PORT_RFID} à {config.VITESSE_RFID} bauds")
+    cartes = []
+
+    for role in roles:
+        consigne(f"Passez la puce qui jouera la carte {role} (une puce différente à chaque fois, 20 s)")
+        carte, fin = None, time.monotonic() + 20
+
+        while (carte is None or carte in cartes) and time.monotonic() < fin:
+            carte = lecteur.lire_identifiant()
+            time.sleep(0.05)
+
+        if carte is None or carte in cartes:
+            lecteur.deconnecter()
+            arreter_test(f"Aucune nouvelle puce lue pour la carte {role}")
+
+        info(f"carte {role} = puce {decrire_carte(lecteur.dernier_brut)} -> {carte_vers_texte(carte)} "
+             f"({config.FORMAT_CARTE})")
+        cartes.append(carte)
+
+    verifier("Aucune trame rejetée par le lecteur", lecteur.nombre_erreurs, 0)
+    lecteur.deconnecter()
+    return cartes
+
+
 def creer_dossier_donnees(comptes: dict | None = None, noms: dict | None = None) -> Path:
     """Crée un dossier temporaire avec comptes.csv (rfid,nom,solde) et operations.csv."""
     dossier = Path(tempfile.mkdtemp(prefix="esa_test_"))
@@ -290,7 +355,14 @@ def afficher_transactions(transactions, horloge):
 # ======================================================================
 # ESSAI
 # ======================================================================
-titre("T04-09 — Retrait physique", "SIMULATION : aucun matériel (T12 simulé)")
+titre("T04-09 — Retrait physique",
+      f"MATÉRIEL RÉEL : lecteur RFID sur {config.PORT_RFID}, la carte A = vraies puces (horloge du test)"
+      if MATERIEL_REEL else "SIMULATION : aucun matériel (T12 simulé)")
+
+if MATERIEL_REEL:
+    etape("Vraies puces : carte A (2500 ¢)")
+    puces = dict(zip(['A'], lire_vraies_puces(['A'])))
+    utiliser_cartes(puces.get("A", CARTE_A), puces.get("B", CARTE_B), puces.get("C", CARTE_C))
 
 transactions, comptes, horloge, dossier = creer_transactions()
 numero = transactions.creer_transaction("E1.3", CARTE_A)

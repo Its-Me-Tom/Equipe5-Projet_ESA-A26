@@ -7,7 +7,14 @@ bloque jamais la boucle (le reste continue de fonctionner).
 Ce que le terminal montre : le temps restant, la carte insuffisante
 présentée, l'expiration (changements d'état) et le bilan.
 
-Matériel minimal : aucun (horloge simulée : les 60 s passent instantanément).
+Matériel minimal
+    MATERIEL_REEL = False : aucun (cartes fictives, fichiers temporaires).
+    MATERIEL_REEL = True  : lecteur RFID ID-12LA (config.PORT_RFID) et
+                            2 puces différentes, qui jouent les cartes A et C.
+                            Elles sont présentées au vrai lecteur pendant
+                            le délai de paiement (temps réel, environ 70 s).
+                            Les comptes restent dans des fichiers
+                            temporaires : data/ n'est jamais touché.
 
 Exécution : python3 test_t12_04_expiration_60s.py
 """
@@ -15,6 +22,7 @@ Exécution : python3 test_t12_04_expiration_60s.py
 
 import atexit
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -24,8 +32,19 @@ from pathlib import Path
 from src import config
 from src.controllers.service_rpi import ServiceRPi
 from src.format_carte import carte_vers_texte, decrire_carte
+from src.hardware.t02_lecteur_rfid import LecteurRFID
 from src.horloge import Horloge
 from src.simulation.faux_broker import BROKER
+
+
+# ----------------------------------------------------------------------
+# RÉGLAGES DU TEST (modifiez ici)
+# ----------------------------------------------------------------------
+MATERIEL_REEL = True       # True = vraies puces A et C, présentées au vrai lecteur | False = simulation
+
+# lancer_tous_les_tests.py force la simulation (ESA_SIMULATION=1) sans modifier les réglages
+if os.environ.get("ESA_SIMULATION") == "1":
+    MATERIEL_REEL = False
 
 
 # ======================================================================
@@ -164,6 +183,54 @@ CARTE_INCONNUE = 4000000000     # aucun compte
 TXT_A, TXT_B, TXT_C, TXT_INCONNUE = (carte_vers_texte(c) for c in (CARTE_A, CARTE_B, CARTE_C, CARTE_INCONNUE))
 COMPTES_DEPART = {TXT_A: 2500, TXT_B: 1000, TXT_C: 0}
 NOMS_DEPART = {TXT_A: "Carte A", TXT_B: "Carte B", TXT_C: "Carte C"}
+
+
+# ---------- Vraies puces (MATERIEL_REEL = True) ----------
+# En mode réel, les cartes A, B, C sont remplacées par de vraies puces lues
+# par l'ID-12LA. Les comptes restent dans le dossier temporaire, avec les
+# mêmes soldes de départ : le test peut donc vérifier des valeurs exactes.
+def utiliser_cartes(carte_a: int, carte_b: int, carte_c: int):
+    """Donne ces identifiants aux cartes A, B et C (soldes de départ inchangés)."""
+    global CARTE_A, CARTE_B, CARTE_C, TXT_A, TXT_B, TXT_C, COMPTES_DEPART, NOMS_DEPART
+    CARTE_A, CARTE_B, CARTE_C = carte_a, carte_b, carte_c
+    TXT_A, TXT_B, TXT_C = (carte_vers_texte(c) for c in (CARTE_A, CARTE_B, CARTE_C))
+    COMPTES_DEPART = {TXT_A: 2500, TXT_B: 1000, TXT_C: 0}
+    NOMS_DEPART = {TXT_A: "Carte A", TXT_B: "Carte B", TXT_C: "Carte C"}
+
+
+def lire_vraies_puces(roles: list) -> list:
+    """Demande une puce différente pour chaque rôle (ex. ["A", "C"]) au vrai lecteur.
+
+    Retourne leurs identifiants dans le même ordre. Le lecteur est ouvert le
+    temps de la lecture seulement. Arrête le test si une puce manque.
+    """
+    lecteur = LecteurRFID(simuler=False, horloge=Horloge())
+
+    if not lecteur.connecter():
+        arreter_test(lecteur.derniere_erreur)
+
+    info(f"Lecteur ouvert : {config.PORT_RFID} à {config.VITESSE_RFID} bauds")
+    cartes = []
+
+    for role in roles:
+        consigne(f"Passez la puce qui jouera la carte {role} (une puce différente à chaque fois, 20 s)")
+        carte, fin = None, time.monotonic() + 20
+
+        while (carte is None or carte in cartes) and time.monotonic() < fin:
+            carte = lecteur.lire_identifiant()
+            time.sleep(0.05)
+
+        if carte is None or carte in cartes:
+            lecteur.deconnecter()
+            arreter_test(f"Aucune nouvelle puce lue pour la carte {role}")
+
+        info(f"carte {role} = puce {decrire_carte(lecteur.dernier_brut)} -> {carte_vers_texte(carte)} "
+             f"({config.FORMAT_CARTE})")
+        cartes.append(carte)
+
+    verifier("Aucune trame rejetée par le lecteur", lecteur.nombre_erreurs, 0)
+    lecteur.deconnecter()
+    return cartes
 
 
 def creer_dossier_donnees(comptes: dict | None = None, noms: dict | None = None) -> Path:
@@ -601,9 +668,16 @@ def afficher_bilan(service, cartes=None):
 # ======================================================================
 # ESSAI
 # ======================================================================
-titre("T12-04 — Expiration à 60 s sans paiement", "SIMULATION : aucun matériel (horloge du test)")
+titre("T12-04 — Expiration à 60 s sans paiement",
+      f"MATÉRIEL RÉEL : lecteur RFID sur {config.PORT_RFID}, les cartes A et C = vraies puces présentées au lecteur"
+      if MATERIEL_REEL else "SIMULATION : aucun matériel (horloge du test)")
 
-service = creer_service()
+if MATERIEL_REEL:
+    etape("Vraies puces : cartes A (2500 ¢), C (0 ¢)")
+    puces = dict(zip(['A', 'C'], lire_vraies_puces(['A', 'C'])))
+    utiliser_cartes(puces.get("A", CARTE_A), puces.get("B", CARTE_B), puces.get("C", CARTE_C))
+
+service = creer_service(rfid_reel=MATERIEL_REEL)
 numero = garer_vehicule(service, "E1.3", CARTE_A, minutes=9.5)
 retrait = service.retrait
 retrait.demander_retrait(numero)
@@ -614,7 +688,8 @@ executer(service, 30)
 info(f"restant : {retrait.secondes_restantes():.1f} s")
 presenter_carte(service, CARTE_C)
 info(f"écran : {retrait.message!r}, restant : {retrait.secondes_restantes():.1f} s")
-executer(service, 28.5)
+# Jusqu'à 59 s, peu importe le temps pris pour passer la puce (mode réel)
+executer(service, retrait.secondes_restantes() - 1)
 info(f"restant : {retrait.secondes_restantes():.1f} s")
 verifier("À 59 s : encore en PAIEMENT", retrait.obtenir_etat(), "PAIEMENT")
 
