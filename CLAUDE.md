@@ -71,9 +71,14 @@ des équipes **fictives 98 et 99** et refuse de démarrer en mode réel si
     `.cproject`, Debug et Release.
     Voir le `README.md` de chaque projet. Un changement à T07 doit être
     recopié dans les trois projets.
-- **T07 STM32** : DEL paires = places (Bas 1-7, Haut 8-14), DEL impaires =
-  éclairage blanc (Bas niveau 0, Haut niveau 1, Borne niveau 2). La Borne
-  pilote la plaque du toit : DEL paires en déco (`T07_DISCO`).
+- **T07 STM32** : DEL paires = places, DEL impaires = éclairage blanc.
+  **Répartition de l'équipe 5** (chaque carte pilote la plaque la plus
+  proche, différente de la fiche T07 v1.1) : **Borne** (sous le
+  stationnement) = places 1-7 + niveau 0; **Bas** (milieu) = places 8-14 +
+  niveau 1; **Haut** (en haut) = toit en déco (`T07_DISCO`) + niveau 2.
+  Mêmes trames CAN; alias `DEL_ETAGE1_ETAT`, `ECLAIRAGE_NIVEAU0_ETAT`...
+  Côté RPi : `DEL_CARTES` / `ECLAIRAGE_CARTES` de `t07_gestion_eclairage.py`
+  et le faux STM32 doivent rester d'accord avec `carte_config.h`.
   - Les docs de la discussion parlent de `pc/` : c'est `pc_supervision/`.
 - **État au 25 nov. (midi)** : l'app PC finie est sur GitHub. Le code RPi
   à jour était seulement sur la RPi. Tom a fait `git pull origin Tom` sur la
@@ -273,7 +278,7 @@ des équipes **fictives 98 et 99** et refuse de démarrer en mode réel si
 ## 12. Points ouverts (à confirmer)
 
 - Ordre mécanique du retrait (`SEQUENCE_RETRAIT`), correspondance IR ↔
-  places, délais des mouvements, mappage réel des 14 DEL (E1.x = Bas,
-  E2.x = Haut), DEL pendant un arrêt, tarif (25 ¢/min), contrat JSON MQTT
+  places, délais des mouvements, mappage réel des 14 DEL (E1.x = Borne,
+  E2.x = Bas, à valider sur banc), DEL pendant un arrêt, tarif (25 ¢/min), contrat JSON MQTT
   à valider avec l'équipe, redémarrage pendant un verrouillage.
 - Liste complète : `docs/POINTS_A_CONFIRMER.md` (s'il est ajouté au repo).
