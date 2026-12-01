@@ -6,6 +6,7 @@
 
 Chaque test est un script AUTONOME qu'on peut lancer seul : ce lanceur ne
 fait que les exécuter l'un après l'autre. Rien n'est écrit sur le disque.
+Les tests sont rangés dans tests_rpi/test_T02/, test_T04/, ... test_T13/.
 
 Les tests commencent avec MATERIEL_REEL = True (vrai matériel) : lancés à
 la main, ils utilisent le matériel. Ce lanceur, lui, les fait tous tourner
@@ -24,14 +25,15 @@ arguments = [argument for argument in sys.argv[1:] if not argument.startswith("-
 details = "--details" in sys.argv
 tache = arguments[0].lower() if arguments else "t"
 
-# Seulement les tests numérotés : test_t02_01_..., test_t13_10_...
-tests = sorted(test for test in dossier.glob(f"test_{tache}*.py") if re.match(r"test_t\d\d_\d\d_", test.name))
+# Seulement les tests numérotés : tests_rpi/test_T02/test_t02_01_..., ... test_T13/test_t13_10_...
+tests = sorted((test for test in (dossier / "tests_rpi").rglob(f"test_{tache}*.py")
+                if re.match(r"test_t\d\d_\d\d_", test.name)), key=lambda test: test.name)
 echecs = []
 environnement = dict(os.environ, ESA_SIMULATION="1")     # force MATERIEL_REEL = False dans chaque test
 print("Mode : SIMULATION forcée (pour le vrai matériel, lancer chaque test seul)\n")
 
 for test in tests:
-    resultat = subprocess.run([sys.executable, test.name], cwd=dossier, capture_output=True, text=True,
+    resultat = subprocess.run([sys.executable, test.name], cwd=test.parent, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", env=environnement)
     bilan = next((ligne for ligne in resultat.stdout.splitlines() if ligne.startswith("RÉSULTAT")), "")
 
