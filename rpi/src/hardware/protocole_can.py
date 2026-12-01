@@ -104,3 +104,6 @@ ECLAIRAGE_NIVEAU2_ETAT = ECLAIRAGE_BORNE_ETAT   # éclairage niveau 2  (STM32 Ha
 # Résultat des accusés de T07 (DB2)
 ACCUSE_REFUSE = 0
 ACCUSE_APPLIQUE = 1
+
+
+
