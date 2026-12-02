@@ -19,6 +19,7 @@ typedef enum {
 
 
 void Rotation_Init(void);
+
 MouvementDemarrage Rotation_DeplacerVers(uint8_t position, uint8_t *Pos_Act); //0 a 7
 // bool Rotation_ConfirmerReferenceManuelle(void);
 MouvementDemarrage Rotation_ReferencerAuto(void);

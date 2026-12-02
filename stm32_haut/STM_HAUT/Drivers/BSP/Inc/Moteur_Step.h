@@ -9,6 +9,7 @@
 #define BSP_INC_MOTEUR_STEP_H_
 
 #include "main.h"
+#include <stddef.h>
 
 // Moteur ASC (PD12 / PD13)
 #define MOTEUR_ASC_STEP_PORT    GPIOD
@@ -34,11 +35,23 @@ typedef enum
 } StepperMotor;
 
 
+
+
 // Start a non-blocking movement
 void Stepper_StartMove(StepperMotor motor,
                        uint32_t steps,
                        GPIO_PinState direction,
-                       uint32_t step_period_ms);
+                       uint32_t step_period_ms,
+                       uint8_t *position_variable,
+                       uint8_t position_cible);
+
+void Stepper_StartContinuousMove(
+    StepperMotor motor,
+    GPIO_PinState direction,
+    uint32_t step_period_ms
+);
+// Stop a motor immediately
+void Stepper_StopMove(StepperMotor motor);
 
 // Update motor states (call continuously in main)
 void Stepper_Update(void);

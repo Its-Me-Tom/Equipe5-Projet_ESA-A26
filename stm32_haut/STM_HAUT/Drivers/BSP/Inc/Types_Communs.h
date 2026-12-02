@@ -9,9 +9,8 @@
 #define BSP_INC_TYPES_COMMUNS_H_
 
 #include "main.h"
-#include "Types_Communs.h"
-#include "Moteur_Step.h"
-#include "Module_ROT.h"
+
+
 
 typedef enum {
 	MVT_REFUSE, MVT_ACCEPTE

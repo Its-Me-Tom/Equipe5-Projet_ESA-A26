@@ -82,11 +82,12 @@ MouvementDemarrage Rotation_DeplacerVers(uint8_t position, uint8_t *Pos_Act)
         Moteur_ROT,
         steps,
         direction,
-        4
+        40,
+        Pos_Act,
+        position
     );
 
     // Mise à jour de la position logique
-    *Pos_Act = position;
 
     return MVT_ACCEPTE;
 }
@@ -100,22 +101,22 @@ MouvementDemarrage Rotation_ReferencerAuto(void)
 {
 
 }
-
+*/
 void Rotation_Arreter(void)
 {
-
+    Stepper_StopMove(Moteur_ROT);
 }
-
+/*
 void Rotation_update(void)
 {
 
 }
-
+*/
 MouvementEtat Rotation_ObtenirEtat(void)
 {
-
+	return Stepper_IsBusy(Moteur_ROT);
 }
-
+/*
 uint8_t Rotation_ObtenirPosition(void) //0..7 ou 0xFF
 {
 

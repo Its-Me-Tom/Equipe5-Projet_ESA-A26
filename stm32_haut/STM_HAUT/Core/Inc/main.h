@@ -81,10 +81,10 @@ void Error_Handler(void);
 #define SPI1_MISO_GPIO_Port GPIOA
 #define SPI1_MOSI_Pin GPIO_PIN_7
 #define SPI1_MOSI_GPIO_Port GPIOA
-#define ASC_STEP_Pin GPIO_PIN_4
-#define ASC_STEP_GPIO_Port GPIOC
-#define ASC_DIR_Pin GPIO_PIN_0
-#define ASC_DIR_GPIO_Port GPIOB
+#define ROT_STEP_Pin GPIO_PIN_4
+#define ROT_STEP_GPIO_Port GPIOC
+#define ROT_DIR_Pin GPIO_PIN_0
+#define ROT_DIR_GPIO_Port GPIOB
 #define BOOT1_Pin GPIO_PIN_2
 #define BOOT1_GPIO_Port GPIOB
 #define CLK_IN_Pin GPIO_PIN_10
@@ -121,8 +121,6 @@ void Error_Handler(void);
 #define OTG_FS_OverCurrent_GPIO_Port GPIOD
 #define SWO_Pin GPIO_PIN_3
 #define SWO_GPIO_Port GPIOB
-#define Audio_SCL_Pin GPIO_PIN_6
-#define Audio_SCL_GPIO_Port GPIOB
 #define Audio_SDA_Pin GPIO_PIN_9
 #define Audio_SDA_GPIO_Port GPIOB
 #define MEMS_INT2_Pin GPIO_PIN_1
