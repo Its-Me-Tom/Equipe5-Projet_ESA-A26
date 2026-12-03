@@ -52,7 +52,7 @@ FORMAT_CARTE = "DECIMAL"
 
 # Carte inconnue lue au lecteur : True = un compte est créé tout de suite,
 # avec le numéro de la carte comme nom et ce solde de départ.
-AJOUTER_CARTES_INCONNUES = True
+AJOUTER_CARTES_INCONNUES = False
 SOLDE_NOUVELLE_CARTE_CENTS = 1000    # X $ de départ, en cents (1000 = 10,00 $)
 
 
