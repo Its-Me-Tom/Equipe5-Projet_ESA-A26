@@ -716,6 +716,9 @@ for defaut, (explication, codes_permis) in cas.items():
              [service.transactions.obtenir_transaction(numero)[cle] for cle in ("etat", "rfid_paiement", "montant_fige")],
              ["ERREUR", TXT_A, 250])
     verifier("Place non déclarée libre", service.stationnement.etats_places["E1.3"], "OCCUPE")
+    # Le moteur ne bougeait pas : pas d'Arreter, qui rendrait sa position inconnue
+    verifier("Aucun Arreter envoyé (le moteur ne bougeait pas)",
+             [c for c in commandes_moteur(service) if c[1] == 0], [])
 
     if defaut == "silencieux":
         etape("Le STM32 « revient » : rien ne doit redémarrer tout seul")
@@ -726,6 +729,26 @@ for defaut, (explication, codes_permis) in cas.items():
         verifier("Toujours en DEFAUT", service.retrait.obtenir_etat(), "DEFAUT")
         verifier("Nouveau retrait refusé", service.retrait.demander_retrait(numero), False)
 
+    afficher_bilan(service)
+    service.arreter()
+
+if not MATERIEL_REEL:
+    etape("CAS : le mouvement est accepté mais ne se termine jamais")
+    # Le faux STM32 accepte la commande, puis met plus de DELAI_MOUVEMENT_S à finir
+    service = creer_service(duree_mouvement=config.DELAI_MOUVEMENT_S + 100)
+    numero = garer_vehicule(service, "E1.3", CARTE_A, minutes=9.5)
+    payer_retrait(service, numero, CARTE_A)
+    executer(service, config.DELAI_MOUVEMENT_S + 10, jusqua=lambda: service.retrait.obtenir_etat() == etats.DEFAUT)
+    executer(service, 0.2)
+    info(f"écran : {service.retrait.message!r}")
+
+    verifier("Séquence en DEFAUT", service.retrait.obtenir_etat(), "DEFAUT")
+    verifier("Anomalie MOUVEMENT_NON_TERMINE", codes_anomalies(service, "T12")[:1], ["MOUVEMENT_NON_TERMINE"])
+    verifier("Arreter envoyé au moteur qui bougeait (élévation, action 0)",
+             [c for c in commandes_moteur(service) if c[1] == 0], [("ELEVATION", 0, 0)])
+    verifier("Message : position inconnue, réinitialisation et redémarrage du STM32 Haut",
+             "Position inconnue : réinitialisation manuelle et redémarrage du STM32 Haut" in service.retrait.message, True)
+    verifier("Borne verrouillée", service.stationnement.etat_service, "ARRET_VERROUILLE")
     afficher_bilan(service)
     service.arreter()
 

@@ -38,6 +38,10 @@ RAMPE = "RAMPE"    # nom du détecteur IR devant la barrière
 # hors service doit alors laisser la séquence se terminer.
 ETATS_CONFIRMES = (AUTORISE, MOUVEMENT, ATTENTE_PLACE_LIBRE, ATTENTE_ARRIVEE_SORTIE, ATTENTE_DEPART)
 
+# Après un Arreter, la position du moteur est inconnue (responsable des
+# moteurs) : réinitialisation manuelle et redémarrage du STM32 Haut.
+POSITION_INCONNUE = "Position inconnue : réinitialisation manuelle et redémarrage du STM32 Haut"
+
 # Commande d'arrêt de chaque moteur : (ID, cible de DB2 du protocole)
 ARRETS = {
     proto.ELEVATION_CMD: 0,
@@ -203,7 +207,9 @@ class GestionRetrait:
         elif self.etat == MOUVEMENT:
             if self._commande is not None and maintenant >= self._commande["echeance"]:
                 if self._commande["acceptee"]:
-                    self._defaut("MOUVEMENT_NON_TERMINE", "Mouvement non terminé à temps")
+                    # Le moteur bouge peut-être encore : on l'arrête
+                    self._defaut("MOUVEMENT_NON_TERMINE", "Mouvement non terminé à temps",
+                                 arreter_moteur=True)
                 else:
                     self._defaut("CAN_SANS_REPONSE", "Aucune réponse CAN à la commande")
 
@@ -274,7 +280,7 @@ class GestionRetrait:
             self.annuler()
 
         elif self.etat in ETATS_CONFIRMES:
-            self._defaut("ARRET_IMMEDIAT", "Séquence de retrait interrompue")
+            self._defaut("ARRET_IMMEDIAT", "Séquence de retrait interrompue", arreter_moteur=True)
 
     def reinitialiser(self) -> None:
         """Après une réinitialisation : retour à INACTIF, rien ne redémarre."""
@@ -405,13 +411,22 @@ class GestionRetrait:
         self._commande = None
         self._echeance = None
 
-    def _defaut(self, code: str, message: str, place=None):
-        """Anomalie : arrêter le moteur, tout garder, attendre une intervention."""
-        if self._commande is not None:
+    def _defaut(self, code: str, message: str, place=None, arreter_moteur: bool = False):
+        """Anomalie : tout garder, attendre une intervention.
+
+        arreter_moteur = True seulement quand le moteur peut encore bouger
+        (mouvement accepté qui ne se termine pas, ou arrêt d'urgence) : il
+        reçoit alors Arreter. Un Arreter rend la position inconnue, donc il
+        n'est pas envoyé sur un refus, un défaut signalé par le STM32 ou une
+        absence de réponse : dans ces cas, le moteur ne bouge pas.
+        """
+        if arreter_moteur and self._commande is not None:
             # Action 0 = arrêt, avec la cible prévue par le protocole
             commande_id = self._commande["commande_id"]
             self.can.send(commande_id, [self.can.next_sequence(), 0, ARRETS[commande_id]])
-            self._commande = None
+            message = f"{message}. {POSITION_INCONNUE}"
+
+        self._commande = None
 
         self.etat = DEFAUT
         self.message = message
