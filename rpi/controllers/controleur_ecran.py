@@ -1,8 +1,12 @@
-"""Branche le service du Raspberry Pi (T02, T04, T07, T12, T13) sur l'écran
-officiel (InterfacePrincipale, PageParking et PageRetrait de T01/T03).
+"""Prépare le branchement du service du Raspberry Pi (T02, T04, T07, T12,
+T13) sur l'écran officiel de David (InterfacePrincipale, PageParking et
+PageRetrait de T01/T03).
 
-Ce fichier ne modifie pas l'écran : il utilise seulement ses méthodes
-publiques et ses signaux. Il ajoute les pages de mes tâches :
+Ce fichier lit le code de David (imports) mais N'APPELLE PAS son écran :
+chaque appel vers son écran est en commentaire, marqué « # ÉCRAN DAVID : ».
+Pour brancher, décommenter ces lignes. main.py ne l'utilise pas encore.
+
+Pages de mes tâches à ajouter à son écran :
 
     "t12_numero"        numéro de transaction (après « Récupérer ma voiture »)
     "t04_tarification"  coût affiché avant la confirmation
@@ -13,6 +17,12 @@ Et il donne à l'écran les données qu'il attend :
     - états des 14 places          -> page_parking.definir_etats()
     - bus CAN ouvert ou non         -> page_accueil.definir_can_disponible()
     - transaction en cours ou non   -> interface.definir_transaction_active()
+
+Utilisation prévue, à l'intégration (après la création des pages de David,
+comme dans main_ecran.py) :
+
+    # controleur = ControleurEcran(interface, page_parking, page_retrait)
+    # app.aboutToQuit.connect(controleur.shutdown)
 """
 
 from PyQt6.QtCore import QTimer
@@ -23,6 +33,7 @@ from controllers.service_rpi import ServiceRPi
 from controllers.service_worker import ServiceWorker
 from models import stationnement
 from models import t12_gestion_retrait as etats
+# Code de David : seulement lu (constantes des états de PageParking)
 from views.page_parking import LIBRE, MAINTENANCE, OCCUPE, RESERVE
 from views.t04_pages_paiement_completes import PagePaiement, PageTarification
 from views.t12_pages_retrait import PageNumeroTransaction, PageSuiviRetrait
@@ -57,6 +68,7 @@ class ControleurEcran:
         self.page_parking = page_parking
         self.service = None
         self.worker = None
+        self.page_affichee = "accueil"    # page que l'écran devrait montrer
 
         self._etat_precedent = etats.INACTIF
         self._numero_envoye = False      # attend la réponse à un numéro saisi
@@ -70,7 +82,7 @@ class ControleurEcran:
         self._minuterie_accueil.timeout.connect(self._retour_accueil)
 
         # « Récupérer ma voiture » (PageRetrait) ouvre la saisie du numéro
-        page_retrait.retrait_demande.connect(self._ouvrir_saisie)
+        # ÉCRAN DAVID : page_retrait.retrait_demande.connect(self._ouvrir_saisie)
 
         try:
             self.service = ServiceRPi()
@@ -90,10 +102,10 @@ class ControleurEcran:
         self.page_paiement = PagePaiement()
         self.page_suivi = PageSuiviRetrait()
 
-        self.interface.enregistrer_page("t12_numero", self.page_numero)
-        self.interface.enregistrer_page("t04_tarification", self.page_tarification)
-        self.interface.enregistrer_page("t04_paiement", self.page_paiement)
-        self.interface.enregistrer_page("t12_suivi", self.page_suivi)
+        # ÉCRAN DAVID : self.interface.enregistrer_page("t12_numero", self.page_numero)
+        # ÉCRAN DAVID : self.interface.enregistrer_page("t04_tarification", self.page_tarification)
+        # ÉCRAN DAVID : self.interface.enregistrer_page("t04_paiement", self.page_paiement)
+        # ÉCRAN DAVID : self.interface.enregistrer_page("t12_suivi", self.page_suivi)
 
         self.page_numero.numero_saisi.connect(self.demander_retrait)
         self.page_numero.annuler_clique.connect(self._retour_accueil)
@@ -113,13 +125,18 @@ class ControleurEcran:
     # Actions de l'utilisateur : déposées dans le thread du service
     # ------------------------------------------------------------------
 
+    def _afficher(self, nom_page: str):
+        """Change la page de l'écran de David."""
+        self.page_affichee = nom_page
+        # ÉCRAN DAVID : self.interface.afficher_page(nom_page)
+
     def _ouvrir_saisie(self):
         self._minuterie_accueil.stop()
-        self.interface.afficher_page("t12_numero")
+        self._afficher("t12_numero")
 
     def _retour_accueil(self):
         self._minuterie_accueil.stop()
-        self.interface.afficher_accueil()
+        self._afficher("accueil")
 
     def demander_retrait(self, numero: int):
         if self.service is None:
@@ -152,12 +169,12 @@ class ControleurEcran:
         }
         if places != self._places_affichees:
             self._places_affichees = places
-            self.page_parking.definir_etats(places)
+            # ÉCRAN DAVID : self.page_parking.definir_etats(places)
 
         can = instantane["can_connecte"]
         if can != self._can_affiche:
             self._can_affiche = can
-            self.interface.page_accueil.definir_can_disponible(can)
+            # ÉCRAN DAVID : self.interface.page_accueil.definir_can_disponible(can)
 
     def _verifier_reponse_numero(self, instantane: dict):
         """Numéro refusé : T12 reste INACTIF et écrit la raison au journal."""
@@ -173,7 +190,7 @@ class ControleurEcran:
             self._numero_envoye = False
             raison = reponses[-1][len("T12 : "):]
             self.page_suivi.afficher("Retrait impossible", raison, accueil=True, reessayer=True)
-            self.interface.afficher_page("t12_suivi")
+            self._afficher("t12_suivi")
 
     def _suivre_retrait(self, instantane: dict):
         """Affiche la page qui correspond à l'état de T12."""
@@ -187,20 +204,21 @@ class ControleurEcran:
             self._etat_precedent = etat
 
             # Pas de mise en veille pendant un retrait (sauf en défaut)
-            self.interface.definir_transaction_active(etat not in (etats.INACTIF, etats.DEFAUT))
+            active = etat not in (etats.INACTIF, etats.DEFAUT)
+            # ÉCRAN DAVID : self.interface.definir_transaction_active(active)
 
             if etat == etats.DEMANDE:
-                self.interface.afficher_page("t04_tarification")
+                self._afficher("t04_tarification")
             elif etat == etats.PAIEMENT:
-                self.interface.afficher_page("t04_paiement")
+                self._afficher("t04_paiement")
             elif etat in RETRAIT_EN_COURS or etat == etats.DEFAUT:
-                self.interface.afficher_page("t12_suivi")
+                self._afficher("t12_suivi")
             elif etat == etats.INACTIF:
                 # Le message de T12 dit déjà ce qui s'est passé (terminé,
                 # annulé, délai expiré)
                 remerciement = "Merci et bonne route" if precedent in RETRAIT_EN_COURS else ""
                 self.page_suivi.afficher(message, remerciement, accueil=True)
-                self.interface.afficher_page("t12_suivi")
+                self._afficher("t12_suivi")
                 self._minuterie_accueil.start(RETOUR_ACCUEIL_MS)
 
         # Mise à jour du contenu de la page affichée
