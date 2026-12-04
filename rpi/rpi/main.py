@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import QApplication
 
 from models.main_interface import InterfacePrincipale
 from models.page_parking import PageParking
-from models.pages_annexes import PageRetrait, creer_page_test
+from models.pages_annexes import PageMoteur, PageRetrait, creer_page_test
 
 
 def main():
@@ -28,11 +28,14 @@ def main():
 
     page_parking = PageParking()
     page_retrait = PageRetrait()
+    page_moteur = PageMoteur()
+    page_moteur.navigation_demandee.connect(interface.afficher_page)
     page_parking.navigation_demandee.connect(interface.afficher_page)
     page_retrait.navigation_demandee.connect(interface.afficher_page)
 
     interface.enregistrer_page("reservation", page_parking)  # cible du bouton « Commencer »
     interface.enregistrer_page("retrait", page_retrait)
+    interface.enregistrer_page("moteur", page_moteur)    
     interface.enregistrer_page("test", creer_page_test(interface, page_parking))
 
     # Points d'intégration futurs :

@@ -7,6 +7,11 @@ from .main_interface import LUMINOSITE_MIN
 from .page_parking import (COULEURS, LIBELLES, LIBRE, MAINTENANCE, OCCUPE,
                            RESERVE, BoutonTexteAjuste)
 
+from rpi.hardware import ServoMot
+PWM_MIN = 30   # %, limite basse du moteur
+PWM_MAX = 90   # %, limite haute du moteur
+
+
 STYLE_RETOUR = """
     QPushButton { background: #2f80ed; color: white; font-size: 26px;
                   font-weight: bold; border-radius: 20px; }
@@ -153,7 +158,17 @@ def creer_page_test(interface, page_parking) -> QWidget:
     centre.addSpacing(10)
     centre.addLayout(grille, 1)
     centre.addSpacing(10)
-    centre.addWidget(bouton_libre)
+    bouton_moteur = QPushButton("Test moteur (P5)")
+    bouton_moteur.setStyleSheet("""
+        QPushButton { background: #2f80ed; color: white; font-size: 22px;
+                      font-weight: bold; border-radius: 16px; padding: 14px; }
+        QPushButton:pressed { background: #1c5fc0; }""")
+    bouton_moteur.clicked.connect(lambda: interface.afficher_page("moteur"))
+
+    rangee_bas = QHBoxLayout()
+    rangee_bas.addWidget(bouton_libre, 1)
+    rangee_bas.addWidget(bouton_moteur, 1)
+    centre.addLayout(rangee_bas)
     racine.addLayout(centre, 1)
 
     page.a_l_affichage = rafraichir
@@ -195,3 +210,111 @@ def creer_page_test(interface, page_parking) -> QWidget:
     racine.addLayout(droite)
 
     return page
+
+
+class PageMoteur(QWidget):
+    """Test du moteur branché sur P5 (PWM5 = canal 4 du PCA9685)."""
+    navigation_demandee = pyqtSignal(str)
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("moteur")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet("#moteur { background: #0f1b2d; } QLabel { color: #e8eef7; }")
+
+        racine = QHBoxLayout(self)
+        racine.setContentsMargins(20, 20, 20, 20)
+
+        # --- Colonne gauche : retour vers la page de test ---
+        retour = QPushButton("←\nRetour")
+        retour.setFixedSize(140, 140)
+        retour.setStyleSheet(STYLE_RETOUR)
+        retour.clicked.connect(lambda: self.navigation_demandee.emit("test"))
+        gauche = QVBoxLayout()
+        gauche.addWidget(retour)
+        gauche.addStretch(1)
+        racine.addLayout(gauche)
+
+        # --- Centre ---
+        titre = QLabel("Test moteur (P5)")
+        titre.setStyleSheet("font-size: 40px; font-weight: bold;")
+        titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self._valeur = QLabel("0 %")
+        self._valeur.setStyleSheet("font-size: 90px; font-weight: bold;")
+        self._valeur.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self._etat = QLabel("")
+        self._etat.setStyleSheet("font-size: 20px; color: #8fa6c4;")
+        self._etat.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self._curseur = QSlider(Qt.Orientation.Horizontal)
+        self._curseur.setRange(PWM_MIN, PWM_MAX)
+        self._curseur.setMinimumHeight(80)
+        self._curseur.setStyleSheet("""
+            QSlider::groove:horizontal { height: 24px; background: #8fa6c4;
+                                         border-radius: 12px; }
+            QSlider::handle:horizontal { background: #2f80ed; width: 70px;
+                                         margin: -23px 0; border-radius: 18px; }
+            QSlider::handle:horizontal:pressed { background: #1c5fc0; }
+        """)
+        self._curseur.valueChanged.connect(self._appliquer)
+
+        presets = QHBoxLayout()
+        for p in (30, 45, 60, 75, 90):
+            b = QPushButton(f"{p} %")
+            b.setMinimumHeight(70)
+            b.setStyleSheet("""
+                QPushButton { background: #34495e; color: white; font-size: 26px;
+                              font-weight: bold; border-radius: 16px; }
+                QPushButton:pressed { background: #22313f; }""")
+            b.clicked.connect(lambda _=False, p=p: self._curseur.setValue(p))
+            presets.addWidget(b)
+
+        arret = QPushButton("ARRÊT")
+        arret.setMinimumHeight(90)
+        arret.setStyleSheet("""
+            QPushButton { background: #e72e1a; color: white; font-size: 36px;
+                          font-weight: bold; border-radius: 24px; }
+            QPushButton:pressed { background: #a81f10; }""")
+        arret.clicked.connect(self._arreter)
+
+        centre = QVBoxLayout()
+        centre.addWidget(titre)
+        centre.addWidget(self._valeur)
+        centre.addWidget(self._etat)
+        centre.addSpacing(10)
+        centre.addWidget(self._curseur)
+        centre.addSpacing(10)
+        centre.addLayout(presets)
+        centre.addStretch(1)
+        centre.addWidget(arret)
+        racine.addLayout(centre, 1)
+        racine.addSpacing(140)  # équilibre avec la colonne de gauche
+
+    def _appliquer(self, pct: int) -> None:
+        self._valeur.setText(f"{pct} %")
+        if ServoMot is None:
+            self._etat.setText("Module hardware/pca9685 non chargé")
+            return
+        try:
+            ServoMot.ouvrir()
+            ServoMot.definir_rapport(ServoMot.CANAL_P5, pct)
+            self._etat.setText(f"PWM5 : {pct} % à {ServoMot.FREQUENCE_HZ} Hz")
+        except (RuntimeError, OSError) as e:
+            ServoMot.invalider()
+            self._etat.setText(f"Erreur PWM : {e}")
+
+    def _arreter(self) -> None:
+        self._curseur.blockSignals(True)
+        self._curseur.setValue(0)
+        self._curseur.blockSignals(False)
+        self._appliquer(0)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._arreter()          # on arrive toujours moteur arrêté
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        self._arreter()          # quitter la page ou veille = moteur arrêté
