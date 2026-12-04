@@ -28,6 +28,7 @@
 #include "Moteur_Step.h"
 #include "Types_Communs.h"
 #include "Module_ASC.h"
+#include "Drive_DC.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -112,8 +113,8 @@ int main(void)
   MX_I2C3_Init();
   /* USER CODE BEGIN 2 */
   uint32_t button_timer = 0;
-
-
+  Bras_Init();
+/*
 ClickBoard_HandleTypeDef clickboard_io = {0};
 DetecteurEtage_HandleTypeDef detecteurs = {0};
 
@@ -137,7 +138,7 @@ if (Detecteur_Etage_Init(
 if (Elevation_Init(&detecteurs) != HAL_OK)
 {
     Error_Handler();
-}
+}*/
   GPIO_PinState button_state = GPIO_PIN_RESET;
   GPIO_PinState button_last_read = GPIO_PIN_RESET;
   uint8_t PositionActuelle = 0;
@@ -149,10 +150,10 @@ if (Elevation_Init(&detecteurs) != HAL_OK)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  // Update stepper motors
-	      Stepper_Update();
-
-	      Elevation_Update();
+	  // Update motors
+	      //Stepper_Update();
+	      Bras_Update();
+	      //Elevation_Update();
 
 
 
@@ -179,8 +180,24 @@ if (Elevation_Init(&detecteurs) != HAL_OK)
 	              // Button pressed
 	              if(button_state == GPIO_PIN_SET)
 	              {
+            		  if (etape > 2)
+            		  {
+            			  etape = 1;
+            		  }
+            		  if (etape == 1)
+            		  {
+            			  Bras_Deployer();
+            		  }
+            		  else
+            		  {
+            			  Bras_Retracter();
+            		  }
+            		  etape ++;
+	            	  /*
 	            	  if (!Stepper_IsBusy(Moteur_ROT))
 	            	  {
+
+
 
 	            		  if (etape > 3)
 	            		  {
@@ -201,7 +218,8 @@ if (Elevation_Init(&detecteurs) != HAL_OK)
 	            			  break;
 	            		  }
 	            		  etape ++;
-	            		  /*
+
+
 	            		  if (etape > 7)
 	            		  {
 	            			  etape = 1;
@@ -215,8 +233,8 @@ if (Elevation_Init(&detecteurs) != HAL_OK)
 	            		  {
 	            			  Rotation_DeplacerVers(0, &PositionActuelle);
 	            		  }
-	            		  */
-	            	  }
+
+	            	  } */
 	              }
 	          }
 	      }
