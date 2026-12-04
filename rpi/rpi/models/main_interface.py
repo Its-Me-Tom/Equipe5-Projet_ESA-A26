@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import QApplication, QMainWindow, QStackedWidget, QWidget
 from .page_accueil import PageAccueil
 
 try:
-    from . import c4001_presence as radar
+    from . import c4001_presence2 as radar
 except ImportError:      # pyserial absent (ex. PC de dev) : l'interface fonctionne sans radar
     radar = None
 
