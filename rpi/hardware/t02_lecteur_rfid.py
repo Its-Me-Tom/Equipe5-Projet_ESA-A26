@@ -10,13 +10,13 @@ Total : 16 octets. Le checksum est le OU exclusif (XOR) des 5 octets du
 numéro, écrit lui aussi en 2 caractères hexadécimaux.
 
 Les 10 caractères forment l'ID BRUT (ex. "110082EEC8"). Il est converti
-selon config.FORMAT_CARTE par src/format_carte.py (ex. en DECIMAL : le
+selon config.FORMAT_CARTE par format_carte.py (ex. en DECIMAL : le
 numéro imprimé sur la puce, "0008580808").
 """
 
-from src import config
-from src.format_carte import CHIFFRES_CARTE, brut_vers_carte, carte_vers_brut
-from src.horloge import Horloge
+import config
+from format_carte import CHIFFRES_CARTE, brut_vers_carte, carte_vers_brut
+from horloge import Horloge
 
 STX = 0x02
 ETX = 0x03

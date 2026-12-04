@@ -16,13 +16,13 @@ Le format exact des messages JSON est décrit dans docs/CONTRAT_MQTT.md.
 import json
 import queue
 
-from src import config
-from src.format_carte import carte_vers_texte, texte_vers_carte
-from src.hardware import protocole_can as proto
-from src.horloge import Horloge
-from src.models import stationnement as etats
-from src.models.erreurs import CarteInconnue, ErreurEsa, OperationRepetee
-from src.mqtt_topics import MqttTopics
+import config
+from format_carte import carte_vers_texte, texte_vers_carte
+from hardware import protocole_can as proto
+from horloge import Horloge
+from models import stationnement as etats
+from models.erreurs import CarteInconnue, ErreurEsa, OperationRepetee
+from network.mqtt_topics import MqttTopics
 
 COMMANDES_GENERALES = ("METTRE_HORS_SERVICE", "REMETTRE_EN_SERVICE", "ARRET_IMMEDIAT", "REINITIALISER")
 COMMANDES_COMPTES = ("CONSULTER_SOLDE", "AJOUTER_CREDIT")

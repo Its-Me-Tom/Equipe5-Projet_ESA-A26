@@ -13,8 +13,8 @@ SupervisionMQTT.recevoir_message_mqtt), jamais faire un long traitement.
 import json
 import time
 
-from src import config
-from src.simulation.faux_broker import BROKER
+import config
+from simulation.faux_broker import BROKER
 
 
 class MqttClient:

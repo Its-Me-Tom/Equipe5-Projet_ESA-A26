@@ -59,7 +59,7 @@ SOLDE_NOUVELLE_CARTE_CENTS = 1000    # X $ de départ, en cents (1000 = 10,00 $)
 # ----------------------------------------------------------------------
 # Fichiers de données (T02 et T04)
 # ----------------------------------------------------------------------
-DOSSIER_DONNEES = Path(__file__).resolve().parent.parent / "data"
+DOSSIER_DONNEES = Path(__file__).resolve().parent / "data"
 FICHIER_COMPTES = DOSSIER_DONNEES / "comptes.csv"            # propriétaire : T02
 FICHIER_OPERATIONS = DOSSIER_DONNEES / "operations.csv"      # propriétaire : T02
 FICHIER_TRANSACTIONS = DOSSIER_DONNEES / "transactions.csv"  # propriétaire : T04

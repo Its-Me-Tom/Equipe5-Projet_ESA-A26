@@ -20,11 +20,11 @@ défauts.
 
 import can
 
-from src import config
-from src.hardware import protocole_can as proto
+import config
+from hardware import protocole_can as proto
 
 # Fonctions de chaque STM32 (T07 : chaque carte pilote la plaque la plus
-# proche, voir src/models/t07_gestion_eclairage.py)
+# proche, voir models/t07_gestion_eclairage.py)
 FONCTIONS_HAUT = {"moteurs", "ir_rampe", "eclairage_niveau2", "systeme_haut"}
 FONCTIONS_BAS = {"ir_places", "del_niveau2", "eclairage_niveau1", "systeme_bas"}
 FONCTIONS_BORNE = {"del_niveau1", "eclairage_niveau0", "systeme_borne"}

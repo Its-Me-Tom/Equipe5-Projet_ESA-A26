@@ -2,7 +2,7 @@
 
 import can
 
-from src import config
+import config
 
 
 class CanManager:

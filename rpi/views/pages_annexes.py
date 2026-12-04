@@ -7,7 +7,7 @@ from .main_interface import LUMINOSITE_MIN
 from .page_parking import (COULEURS, LIBELLES, LIBRE, MAINTENANCE, OCCUPE,
                            RESERVE, BoutonTexteAjuste)
 
-from rpi.hardware import ServoMot
+from hardware import ServoMot
 PWM_MIN = 30   # %, limite basse du moteur
 PWM_MAX = 90   # %, limite haute du moteur
 

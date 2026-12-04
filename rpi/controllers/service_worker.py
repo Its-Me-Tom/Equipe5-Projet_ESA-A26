@@ -5,7 +5,7 @@ import time
 
 from PyQt6.QtCore import QThread, pyqtSignal
 
-from src import config
+import config
 
 
 class ServiceWorker(QThread):

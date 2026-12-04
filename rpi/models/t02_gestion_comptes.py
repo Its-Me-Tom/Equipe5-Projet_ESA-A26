@@ -16,10 +16,10 @@ connaît ainsi la cause exacte (carte inconnue, solde insuffisant...).
 
 import threading
 
-from src import config
-from src.format_carte import carte_vers_texte
-from src.models.erreurs import CarteInconnue, MontantInvalide, OperationRepetee, SoldeInsuffisant
-from src.models.t02_fichier_comptes import FichierComptes
+import config
+from format_carte import carte_vers_texte
+from models.erreurs import CarteInconnue, MontantInvalide, OperationRepetee, SoldeInsuffisant
+from models.t02_fichier_comptes import FichierComptes
 
 
 def id_operation_debit(transaction_id: int) -> str:

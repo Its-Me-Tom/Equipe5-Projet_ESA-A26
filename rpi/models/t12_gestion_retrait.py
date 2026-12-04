@@ -15,11 +15,11 @@ Chaque commande CAN suit la règle du protocole : réponse acceptée/refusée
 en 500 ms, puis résultat final distinct (terminée, interrompue ou défaut).
 """
 
-from src import config
-from src.hardware import protocole_can as proto
-from src.horloge import Horloge
-from src.models import stationnement as etats_stationnement
-from src.models import t04_gestion_transactions as etats_transaction
+import config
+from hardware import protocole_can as proto
+from horloge import Horloge
+from models import stationnement as etats_stationnement
+from models import t04_gestion_transactions as etats_transaction
 
 # États de la machine (publiés dans le topic « etat »)
 INACTIF = "INACTIF"

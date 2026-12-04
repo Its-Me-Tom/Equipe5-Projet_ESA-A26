@@ -24,17 +24,17 @@ import tempfile
 import time
 from pathlib import Path
 
-# Ce test est dans rpi/tests_rpi/test_TXX/ : le dossier rpi/ (qui contient src/)
-# est ajouté au chemin de Python pour que « from src import ... » fonctionne.
+# Ce test est dans rpi/tests_rpi/test_TXX/ : le dossier rpi/
+# est ajouté au chemin de Python pour que « import config », « from models... » fonctionnent.
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from src import config
-from src.controllers.service_rpi import ServiceRPi
-from src.format_carte import carte_vers_texte, decrire_carte
-from src.horloge import Horloge
-from src.mqtt_topics import MqttTopics
-from src.network.mqtt_client import MqttClient
-from src.simulation.faux_broker import BROKER
+import config
+from controllers.service_rpi import ServiceRPi
+from format_carte import carte_vers_texte, decrire_carte
+from horloge import Horloge
+from network.mqtt_topics import MqttTopics
+from network.mqtt_client import MqttClient
+from simulation.faux_broker import BROKER
 
 
 # ----------------------------------------------------------------------
@@ -49,7 +49,7 @@ if os.environ.get("ESA_SIMULATION") == "1":
 
 # ======================================================================
 # OUTILS DU TEST — recopiés dans chaque test pour qu'il soit autonome :
-# ce fichier n'a besoin d'aucun autre fichier de test, seulement de src/.
+# ce fichier n'a besoin d'aucun autre fichier de test, seulement du code de rpi/.
 # Rien n'est écrit sur le disque : tout s'affiche dans le terminal.
 # ======================================================================
 # ---------- Affichage et vérifications : tout est écrit dans le terminal ----------

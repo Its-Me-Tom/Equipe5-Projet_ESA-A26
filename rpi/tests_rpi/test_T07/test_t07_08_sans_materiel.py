@@ -18,21 +18,21 @@ import sys
 import time
 
 import os
-# Ce test est dans rpi/tests_rpi/test_TXX/ : le dossier rpi/ (qui contient src/)
-# est ajouté au chemin de Python pour que « from src import ... » fonctionne.
+# Ce test est dans rpi/tests_rpi/test_TXX/ : le dossier rpi/
+# est ajouté au chemin de Python pour que « import config », « from models... » fonctionnent.
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from src import config
-from src.hardware.can_manager import CanManager
-from src.horloge import Horloge
-from src.models.stationnement import Stationnement
-from src.models.t07_gestion_eclairage import carte_de_place, GestionEclairage
-from src.simulation.faux_stm32 import FauxStm32
+import config
+from hardware.can_manager import CanManager
+from horloge import Horloge
+from models.stationnement import Stationnement
+from models.t07_gestion_eclairage import carte_de_place, GestionEclairage
+from simulation.faux_stm32 import FauxStm32
 
 
 # ======================================================================
 # OUTILS DU TEST — recopiés dans chaque test pour qu'il soit autonome :
-# ce fichier n'a besoin d'aucun autre fichier de test, seulement de src/.
+# ce fichier n'a besoin d'aucun autre fichier de test, seulement du code de rpi/.
 # Rien n'est écrit sur le disque : tout s'affiche dans le terminal.
 # ======================================================================
 # ---------- Affichage et vérifications : tout est écrit dans le terminal ----------
@@ -369,7 +369,7 @@ eclairage = GestionEclairage(banc.can, stationnement, banc.horloge)
 banc.receveurs.append(lambda message: eclairage.traiter_retour_can(message.arbitration_id, message.data))
 banc.taches.append(eclairage.mettre_a_jour)
 
-etape("1. Table de mappage (src/config.py)")
+etape("1. Table de mappage (config.py)")
 tableau(["place", "niveau", "DEL n°", "STM32", "indice IR"],
         [[nom, p["niveau"], p["numero"], carte_de_place(nom), p["indice_ir"]] for nom, p in config.PLACES.items()])
 

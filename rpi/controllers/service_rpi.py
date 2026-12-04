@@ -14,25 +14,25 @@ coéquipiers sont marqués « POINT DE BRANCHEMENT ».
 
 import queue
 
-from src import config
-from src.format_carte import carte_vers_texte, decrire_carte, texte_vers_carte
-from src.hardware import protocole_can as proto
-from src.hardware.can_manager import CanManager
-from src.hardware.t02_lecteur_rfid import LecteurRFID
-from src.horloge import Horloge
-from src.models import t12_gestion_retrait as etats_retrait
-from src.models.erreurs import ErreurFichier
-from src.models.heartbeat_rpi import HeartbeatRPi
-from src.models.stationnement import Stationnement
-from src.models.t02_fichier_comptes import FichierComptes
-from src.models.t02_gestion_comptes import GestionComptes
-from src.models.t04_gestion_transactions import GestionTransactions
-from src.models.t07_gestion_eclairage import GestionEclairage
-from src.models.t12_gestion_retrait import GestionRetrait
-from src.models.t13_supervision_mqtt import SupervisionMQTT
-from src.network.mqtt_client import MqttClient
-from src.simulation.doublures import DepotSimule, RecepteurIRSimule
-from src.simulation.faux_stm32 import FauxStm32
+import config
+from format_carte import carte_vers_texte, decrire_carte, texte_vers_carte
+from hardware import protocole_can as proto
+from hardware.can_manager import CanManager
+from hardware.t02_lecteur_rfid import LecteurRFID
+from horloge import Horloge
+from models import t12_gestion_retrait as etats_retrait
+from models.erreurs import ErreurFichier
+from models.heartbeat_rpi import HeartbeatRPi
+from models.stationnement import Stationnement
+from models.t02_fichier_comptes import FichierComptes
+from models.t02_gestion_comptes import GestionComptes
+from models.t04_gestion_transactions import GestionTransactions
+from models.t07_gestion_eclairage import GestionEclairage
+from models.t12_gestion_retrait import GestionRetrait
+from models.t13_supervision_mqtt import SupervisionMQTT
+from network.mqtt_client import MqttClient
+from simulation.doublures import DepotSimule, RecepteurIRSimule
+from simulation.faux_stm32 import FauxStm32
 
 
 class ServiceRPi:

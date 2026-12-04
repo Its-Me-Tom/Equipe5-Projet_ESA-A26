@@ -23,10 +23,10 @@ import math
 import os
 from pathlib import Path
 
-from src import config
-from src.format_carte import carte_vers_texte
-from src.horloge import Horloge
-from src.models.erreurs import (
+import config
+from format_carte import carte_vers_texte
+from horloge import Horloge
+from models.erreurs import (
     ErreurEsa,
     ErreurFichier,
     HorodatageInvalide,
@@ -34,7 +34,7 @@ from src.models.erreurs import (
     PlaceInvalide,
     TransactionInexistante,
 )
-from src.models.t02_gestion_comptes import id_operation_debit
+from models.t02_gestion_comptes import id_operation_debit
 
 # États (valeurs écrites dans transactions.csv et publiées par MQTT)
 CREEE = "CREEE"

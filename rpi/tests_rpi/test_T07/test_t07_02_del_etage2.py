@@ -23,16 +23,16 @@ import os
 import sys
 import time
 
-# Ce test est dans rpi/tests_rpi/test_TXX/ : le dossier rpi/ (qui contient src/)
-# est ajouté au chemin de Python pour que « from src import ... » fonctionne.
+# Ce test est dans rpi/tests_rpi/test_TXX/ : le dossier rpi/
+# est ajouté au chemin de Python pour que « import config », « from models... » fonctionnent.
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from src import config
-from src.hardware import protocole_can as proto
-from src.hardware.can_manager import CanManager
-from src.horloge import Horloge
-from src.models.t07_gestion_eclairage import GestionEclairage
-from src.simulation.faux_stm32 import FauxStm32
+import config
+from hardware import protocole_can as proto
+from hardware.can_manager import CanManager
+from horloge import Horloge
+from models.t07_gestion_eclairage import GestionEclairage
+from simulation.faux_stm32 import FauxStm32
 
 
 # ----------------------------------------------------------------------
@@ -48,7 +48,7 @@ if os.environ.get("ESA_SIMULATION") == "1":
 
 # ======================================================================
 # OUTILS DU TEST — recopiés dans chaque test pour qu'il soit autonome :
-# ce fichier n'a besoin d'aucun autre fichier de test, seulement de src/.
+# ce fichier n'a besoin d'aucun autre fichier de test, seulement du code de rpi/.
 # Rien n'est écrit sur le disque : tout s'affiche dans le terminal.
 # ======================================================================
 # ---------- Affichage et vérifications : tout est écrit dans le terminal ----------

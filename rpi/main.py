@@ -2,8 +2,8 @@ import sys
 
 from PyQt6.QtWidgets import QApplication
 
-from src.views.main_window import MainWindow
-from src.controllers.main_controller import MainController
+from views.main_window import MainWindow
+from controllers.main_controller import MainController
 
 
 def main():

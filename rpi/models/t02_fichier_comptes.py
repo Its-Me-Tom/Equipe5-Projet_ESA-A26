@@ -16,9 +16,9 @@ import csv
 import os
 from pathlib import Path
 
-from src import config
-from src.format_carte import carte_vers_texte, texte_vers_carte
-from src.models.erreurs import ErreurFichier
+import config
+from format_carte import carte_vers_texte, texte_vers_carte
+from models.erreurs import ErreurFichier
 
 COLONNES_COMPTES = ["rfid", "nom", "solde"]
 ANCIENNES_COLONNES_COMPTES = ["rfid", "solde"]        # sans nom : encore accepté

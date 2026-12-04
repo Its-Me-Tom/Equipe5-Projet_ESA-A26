@@ -6,9 +6,9 @@ T12 et T13 seuls. À l'intégration, chaque coéquipier remplace la doublure
 par son vrai module dans controllers/service_rpi.py.
 """
 
-from src import config
-from src.hardware import protocole_can as proto
-from src.models import stationnement as etats
+import config
+from hardware import protocole_can as proto
+from models import stationnement as etats
 
 
 class RecepteurIRSimule:

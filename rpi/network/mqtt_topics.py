@@ -4,7 +4,7 @@ Préfixe obligatoire : esa/Equipe_N/ . Les noms sont sensibles à la casse
 et doivent être identiques sur le Raspberry Pi et sur le PC.
 """
 
-from src.config import RACINE_MQTT
+from config import RACINE_MQTT
 
 
 class MqttTopics:

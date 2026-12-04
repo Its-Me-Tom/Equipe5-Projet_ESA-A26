@@ -16,7 +16,7 @@ config.FORMAT_CARTE choisit le numéro utilisé partout dans le code :
 La conversion est toujours faite par les fonctions de ce fichier.
 """
 
-from src import config
+import config
 
 CHIFFRES_CARTE = 10
 MASQUE_4_OCTETS = 0xFFFFFFFF      # garde les 4 derniers octets

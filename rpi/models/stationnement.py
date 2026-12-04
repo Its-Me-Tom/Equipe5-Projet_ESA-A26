@@ -8,7 +8,7 @@ Il garde séparément, comme le demande l'énoncé :
     - la présence PHYSIQUE mesurée par les détecteurs IR.
 """
 
-from src import config
+import config
 
 # États logiques d'une place (T07 les traduit en couleurs de DEL)
 PLACE_LIBRE = "LIBRE"                # DEL verte

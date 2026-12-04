@@ -3,10 +3,10 @@
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QMessageBox, QTableWidgetItem
 
-from src.controllers.service_rpi import ServiceRPi
-from src.controllers.service_worker import ServiceWorker
-from src.models import t12_gestion_retrait as etats_retrait
-from src.views.formatage import formater_argent, formater_transaction
+from controllers.service_rpi import ServiceRPi
+from controllers.service_worker import ServiceWorker
+from models import t12_gestion_retrait as etats_retrait
+from views.formatage import formater_argent, formater_transaction
 
 # Carte sans compte, pour les essais (valide en DECIMAL et en BRUT).
 # Avec config.AJOUTER_CARTES_INCONNUES, la présenter lui crée un compte.

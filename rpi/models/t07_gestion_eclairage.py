@@ -26,10 +26,10 @@ d'un STM32 (vu dans son heartbeat), toutes ses consignes sont renvoyées.
 Tout est non bloquant : mettre_a_jour() est appelée à chaque tour.
 """
 
-from src import config
-from src.hardware import protocole_can as proto
-from src.horloge import Horloge
-from src.models.erreurs import ParametreInvalide
+import config
+from hardware import protocole_can as proto
+from horloge import Horloge
+from models.erreurs import ParametreInvalide
 
 # Carte qui porte les DEL d'un niveau de places, et ID de son accusé
 DEL_CARTES = {

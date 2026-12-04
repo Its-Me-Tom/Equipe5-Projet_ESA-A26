@@ -4,9 +4,9 @@ COMMUN, fait « au cas où » : si un coéquipier l'émet déjà, mettre
 config.HEARTBEAT_ACTIF à False.
 """
 
-from src import config
-from src.hardware import protocole_can as proto
-from src.models import stationnement as etats
+import config
+from hardware import protocole_can as proto
+from models import stationnement as etats
 
 
 class HeartbeatRPi:
