@@ -2,3 +2,4 @@ PyQt6
 python-can
 paho-mqtt>=2.0
 pyserial
+smbus2
