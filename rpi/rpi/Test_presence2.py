@@ -8,7 +8,7 @@ Exemple : comment reutiliser c4001_presence.py dans ton propre programme.
 import time
 
 # Importer le fichier (sans le ".py") et prendre les 2 fonctions utiles
-from c4001_presence import presence, fermer
+from hardware.c4001_presence2 import presence, fermer
 
 precedent = "init"
 

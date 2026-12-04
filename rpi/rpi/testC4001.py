@@ -1,6 +1,6 @@
 import time
 
-from rpi.models.c4001_presence import presence, fermer
+from hardware.c4001_presence2 import presence, fermer
 
 try:
     while True:
