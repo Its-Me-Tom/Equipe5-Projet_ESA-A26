@@ -1,4 +1,12 @@
-"""3e page de test : dialogue CAN avec les STM32 (réception et envoi).
+"""3e page de test : dialogue CAN avec le STM32 BORNE (et heartbeats des autres).
+
+Sections (boutons en haut à gauche) :
+  Liaison      heartbeat RPi, ARRÊT, réarmement, synchro
+  DEL          les 15 DEL de la Borne : 7 places (couleur + clignotant, une
+               par une ou plusieurs ensemble) + l'éclairage du dessous
+  Lumière      valeur ADC brute du capteur, courbe, min / max
+  Billet       pavé numérique -> impression d'un billet
+  Trame libre  ID + données en hexadécimal
 
 La page ouvre SA PROPRE connexion sur can0, seulement pendant qu'elle est
 affichée. Avec SocketCAN, chaque connexion reçoit sa copie des trames : la
@@ -6,13 +14,16 @@ page ne vole donc rien au service principal, et elle fonctionne même si
 SIMULER_CAN = True dans config.py.
 """
 import time
+from collections import deque
+from datetime import datetime
 
 import can
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (QCheckBox, QGridLayout, QHBoxLayout, QLabel,
-                             QLineEdit, QPlainTextEdit, QPushButton,
-                             QScrollArea, QSpinBox, QStackedWidget,
-                             QVBoxLayout, QWidget)
+from PyQt6.QtGui import QColor, QPainter, QPen
+from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QGridLayout, QHBoxLayout,
+                             QLabel, QPlainTextEdit, QProgressBar, QPushButton,
+                             QScrollArea, QSlider, QStackedWidget, QVBoxLayout,
+                             QWidget)
 
 CAN_INTERFACE = "socketcan"
 CAN_CANAL = "can0"
@@ -23,8 +34,11 @@ HEARTBEAT_RPI = 0x040
 REARMEMENT_CMD = 0x050
 SYNCHRO_CMD = 0x080
 ECLAIRAGE_CMD = 0x130
+IMPRESSION_ETAT = 0x230
 LUMINOSITE_ETAT = 0x320
 DEL_PLACE_CMD = 0x340
+IMPRESSION_CMD = 0x360
+IMPRESSION_DATE = 0x361
 
 HEARTBEATS_STM = {0x041: "HAUT", 0x042: "BAS", 0x043: "BORNE"}
 ETATS_STM = {0: "INITIALISATION", 1: "PRÊT", 2: "OCCUPÉ",
@@ -32,6 +46,9 @@ ETATS_STM = {0: "INITIALISATION", 1: "PRÊT", 2: "OCCUPÉ",
 REPONSES_REARMEMENT = {0x051, 0x052, 0x053}
 ACCUSES_DEL = {0x341, 0x342}
 ACCUSES_ECLAIRAGE = {0x350, 0x351, 0x352}
+ACCUSE_DEL_BORNE = {0x341}            # DEL_ETAGE1_ETAT (places 1 à 7)
+ACCUSE_ECLAIRAGE_BORNE = {0x350}      # ECLAIRAGE_NIVEAU0_ETAT
+ACCUSE_IMPRESSION = {IMPRESSION_ETAT}
 
 NOMS = {
     0x001: "ARRET_HAUT", 0x002: "ARRET_BAS", 0x003: "ARRET_BORNE",
@@ -51,10 +68,57 @@ NOMS = {
     0x360: "IMPRESSION_CMD", 0x361: "IMPRESSION_DATE",
 }
 
+# --- Répartition des DEL sur la carte BORNE (carte_config.h) ----------------
+# Barre de 15 DEL : paires (2, 4 ... 14) = places 1 à 7 (dessus de la plaque);
+# impaires (1, 3 ... 15) = éclairage blanc du niveau 0 (dessous).
+PLACES_BORNE = range(1, 8)       # T07_PREMIERE_PLACE = 1, 7 places
+NIVEAU_BORNE = 0                 # T07_NIVEAU_ECLAIRAGE
+
+# --- Capteur de luminosité (T01) ---------------------------------------------
+ADC_MAX = 4095                   # ADC 12 bits (T01_SEUIL_VARIATION « sur 4096 »)
+ADC_VREF = 3.3                   # tension de référence, pour l'affichage en volts
+# Ordre des octets de LUMINOSITE_ETAT : "big" = octet de poids fort d'abord.
+# Si la valeur affichée est fausse, mettre "little".
+ORDRE_OCTETS_LUMINOSITE = "big"
+
+# --- Délais ------------------------------------------------------------------
 DELAI_REPONSE_MS = 500
+DELAI_IMPRESSION_MS = 1500
+PAUSE_LOT_MS = 40                # entre deux trames d'une même commande groupée
 DELAI_PERTE_S = 1.5
 
+STYLE_PAGE = """
+#can { background: #0f1b2d; }
+QLabel, QCheckBox { color: #e8eef7; }
+QScrollArea { border: none; background: transparent; }
+QScrollArea > QWidget > QWidget { background: transparent; }
+"""
 
+
+# =============================================================================
+# Trames de l'imprimante (T05)
+# =============================================================================
+# Formats confirmés par t05_impression.c. La séquence (octet 0) est ajoutée
+# automatiquement, avec la même valeur sur les deux trames pour que la Borne
+# puisse les apparier.
+T05_TYPE_BILLET = 0x01
+
+
+def suite_impression_cmd(numero: int, place: int) -> list:
+    """IMPRESSION_CMD, DLC 8 : séq | type 0x01 | numéro (4 octets, octet faible
+    d'abord) | place 1-14 | réservé."""
+    return [T05_TYPE_BILLET, *numero.to_bytes(4, "little"), place, 0]
+
+
+def suite_impression_date(date: datetime) -> list:
+    """IMPRESSION_DATE, DLC 7 : séq | année - 2000 | mois | jour | h | min | s."""
+    return [date.year - 2000, date.month, date.day,
+            date.hour, date.minute, date.second]
+
+
+# =============================================================================
+# Utilitaires
+# =============================================================================
 def _bouton(texte: str, action, fond: str = "#34495e") -> QPushButton:
     b = QPushButton(texte)
     b.setMinimumHeight(52)
@@ -68,43 +132,70 @@ def _bouton(texte: str, action, fond: str = "#34495e") -> QPushButton:
 
 def _titre_section(texte: str) -> QLabel:
     label = QLabel(texte)
-    label.setStyleSheet("font-size: 20px; font-weight: bold; color: #8fa6c4;")
+    label.setWordWrap(True)
+    label.setStyleSheet("font-size: 18px; font-weight: bold; color: #8fa6c4;")
     return label
 
-class _Selecteur(QWidget):
-    """Choix d'un nombre avec les boutons − et + (remplace QSpinBox)."""
 
-    def __init__(self, prefixe: str, mini: int, maxi: int):
-        super().__init__()
-        self._prefixe, self._mini, self._maxi = prefixe, mini, maxi
-        self._valeur = mini
-
-        moins = _bouton("−", lambda: self._changer(-1))
-        plus = _bouton("+", lambda: self._changer(1))
-        moins.setFixedWidth(90)
-        plus.setFixedWidth(90)
-        self._label = QLabel()
-        self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._label.setStyleSheet("font-size: 22px; font-weight: bold;")
-
-        ligne = QHBoxLayout(self)
-        ligne.setContentsMargins(0, 0, 0, 0)
-        ligne.addWidget(moins)
-        ligne.addWidget(self._label, 1)
-        ligne.addWidget(plus)
-        self._afficher()
-
-    def value(self) -> int:
-        return self._valeur
-
-    def _changer(self, delta: int) -> None:
-        self._valeur = max(self._mini, min(self._maxi, self._valeur + delta))
-        self._afficher()
-
-    def _afficher(self) -> None:
-        self._label.setText(f"{self._prefixe}{self._valeur}")
+def _note(texte: str) -> QLabel:
+    label = QLabel(texte)
+    label.setWordWrap(True)
+    label.setStyleSheet("font-size: 14px; color: #8fa6c4;")
+    return label
 
 
+def _defilable(widget: QWidget) -> QScrollArea:
+    zone = QScrollArea()
+    zone.setWidgetResizable(True)
+    zone.setWidget(widget)
+    return zone
+
+
+def lire_adc(d: bytes):
+    """Valeur ADC d'une trame LUMINOSITE_ETAT.
+
+    Retourne (valeur, autre) : `autre` est la lecture avec les octets inversés
+    quand elle est aussi plausible (0 à 4095), sinon None.
+    """
+    grand = int.from_bytes(d, "big")
+    petit = int.from_bytes(d, "little")
+    prefere, autre = (grand, petit) if ORDRE_OCTETS_LUMINOSITE == "big" \
+        else (petit, grand)
+    if prefere > ADC_MAX >= autre:
+        return autre, None              # seule l'autre lecture est possible
+    if prefere != autre and prefere <= ADC_MAX and autre <= ADC_MAX:
+        return prefere, autre
+    return prefere, None
+
+
+def decoder(can_id: int, d: bytes) -> str:
+    """Traduit une trame reçue. Chaîne vide si le format n'est pas connu."""
+    if can_id in HEARTBEATS_STM or can_id == HEARTBEAT_RPI:
+        if len(d) == 2:
+            return f"compteur {d[0]}, {ETATS_STM.get(d[1], '?')}"
+    elif can_id in REPONSES_REARMEMENT and len(d) == 3:
+        resultat = "accepté" if d[1] == 1 else f"refusé (motif {d[2]})"
+        return f"séq {d[0]}, {resultat}"
+    elif can_id in ACCUSES_DEL | ACCUSES_ECLAIRAGE and len(d) == 3:
+        cible = "place" if can_id in ACCUSES_DEL else "niveau"
+        resultat = "appliqué" if d[2] == 1 else "refusé"
+        return f"séq {d[0]}, {cible} {d[1]}, {resultat}"
+    elif can_id == IMPRESSION_ETAT and d:
+        if len(d) == 3:       # séq, résultat, code d'erreur (valeurs : .h de T05)
+            return f"séq {d[0]}, résultat {d[1]}, erreur {d[2]}"
+        return f"séq {d[0]}, octets {d[1:].hex(' ').upper() or '-'}"
+    elif can_id == LUMINOSITE_ETAT and len(d) == 2:
+        valeur, autre = lire_adc(d)
+        texte = f"ADC {valeur}"
+        if autre is not None:
+            texte += f" (ou {autre} si octets inversés)"
+        return texte
+    return ""
+
+
+# =============================================================================
+# Widgets
+# =============================================================================
 class _ClavierHex(QWidget):
     """Saisie hexadécimale tactile : champs ID et données + pavé 0-F."""
 
@@ -167,25 +258,193 @@ class _ClavierHex(QWidget):
                 " font-size: 18px; font-weight: bold; border-radius: 12px; }")
 
 
-def decoder(can_id: int, d: bytes) -> str:
-    """Traduit une trame reçue. Chaîne vide si le format n'est pas connu."""
-    if can_id in HEARTBEATS_STM or can_id == HEARTBEAT_RPI:
-        if len(d) == 2:
-            return f"compteur {d[0]}, {ETATS_STM.get(d[1], '?')}"
-    elif can_id in REPONSES_REARMEMENT and len(d) == 3:
-        resultat = "accepté" if d[1] == 1 else f"refusé (motif {d[2]})"
-        return f"séq {d[0]}, {resultat}"
-    elif can_id in ACCUSES_DEL | ACCUSES_ECLAIRAGE and len(d) == 3:
-        cible = "place" if can_id in ACCUSES_DEL else "niveau"
-        resultat = "appliqué" if d[2] == 1 else "refusé"
-        return f"séq {d[0]}, {cible} {d[1]}, {resultat}"
-    elif can_id == LUMINOSITE_ETAT and len(d) == 2:
-        # Ordre des octets non confirmé : on montre les deux lectures
-        return (f"MSB d'abord {int.from_bytes(d, 'big')} / "
-                f"LSB d'abord {int.from_bytes(d, 'little')}")
-    return ""
+class _SelecteurCouleur(QWidget):
+    """Aperçu + couleurs prédéfinies + trois curseurs R / V / B (0 à 255).
+
+    Un toucher sur une couleur prédéfinie la choisit ET émet preset_choisi
+    (la page l'applique tout de suite). Les curseurs, eux, attendent le
+    bouton « Appliquer ».
+    """
+    preset_choisi = pyqtSignal()
+
+    def __init__(self, presets, rvb=(0, 255, 0)):
+        super().__init__()
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(0, 0, 0, 0)
+
+        haut = QHBoxLayout()
+        self._apercu = QLabel()
+        self._apercu.setFixedSize(84, 84)
+        haut.addWidget(self._apercu)
+        grille = QGridLayout()
+        for i, (nom, valeur, fond) in enumerate(presets):
+            grille.addWidget(
+                _bouton(nom, lambda v=valeur: self._choisir(v), fond),
+                i // 4, i % 4)
+        haut.addLayout(grille, 1)
+        racine.addLayout(haut)
+
+        self._curseurs = []
+        self._valeurs = []
+        for nom, couleur in (("R", "#e74c3c"), ("V", "#2ecc71"),
+                             ("B", "#3498db")):
+            ligne = QHBoxLayout()
+            etiquette = QLabel(nom)
+            etiquette.setFixedWidth(22)
+            etiquette.setStyleSheet("font-size: 20px; font-weight: bold;")
+            curseur = QSlider(Qt.Orientation.Horizontal)
+            curseur.setRange(0, 255)
+            curseur.setMinimumHeight(44)
+            curseur.setStyleSheet(
+                "QSlider::groove:horizontal { height: 16px;"
+                " background: #8fa6c4; border-radius: 8px; }"
+                f"QSlider::handle:horizontal {{ background: {couleur};"
+                " width: 50px; margin: -12px 0; border-radius: 16px; }")
+            valeur = QLabel("0")
+            valeur.setFixedWidth(44)
+            valeur.setAlignment(Qt.AlignmentFlag.AlignRight
+                                | Qt.AlignmentFlag.AlignVCenter)
+            valeur.setStyleSheet("font-size: 18px; font-weight: bold;")
+            curseur.valueChanged.connect(self._maj)
+            ligne.addWidget(etiquette)
+            ligne.addWidget(curseur, 1)
+            ligne.addWidget(valeur)
+            racine.addLayout(ligne)
+            self._curseurs.append(curseur)
+            self._valeurs.append(valeur)
+
+        self.definir(*rvb)
+
+    def rvb(self) -> tuple:
+        return tuple(c.value() for c in self._curseurs)
+
+    def definir(self, r: int, v: int, b: int) -> None:
+        for curseur, valeur in zip(self._curseurs, (r, v, b)):
+            curseur.setValue(valeur)
+        self._maj()
+
+    def _choisir(self, valeur) -> None:
+        self.definir(*valeur)
+        self.preset_choisi.emit()
+
+    def _maj(self, _=None) -> None:
+        r, v, b = self.rvb()
+        for etiquette, valeur in zip(self._valeurs, (r, v, b)):
+            etiquette.setText(str(valeur))
+        self._apercu.setStyleSheet(
+            f"background: rgb({r},{v},{b}); border: 3px solid #8fa6c4;"
+            " border-radius: 12px;")
 
 
+class _PaveNumerique(QWidget):
+    """Pavé 0-9 avec ⌫ et Vider. Au plus `chiffres_max` chiffres."""
+    modifie = pyqtSignal()
+
+    def __init__(self, chiffres_max: int = 6):
+        super().__init__()
+        self._max = chiffres_max
+        self._texte = ""
+        grille = QGridLayout(self)
+        grille.setContentsMargins(0, 0, 0, 0)
+        touches = ["1", "2", "3", "4", "5", "6", "7", "8", "9",
+                   "⌫", "0", "Vider"]
+        for i, touche in enumerate(touches):
+            if touche == "⌫":
+                b = _bouton(touche, self._effacer)
+            elif touche == "Vider":
+                b = _bouton(touche, self._vider)
+            else:
+                b = _bouton(touche, lambda t=touche: self._ajouter(t))
+            b.setMinimumHeight(58)
+            b.setMinimumWidth(90)
+            grille.addWidget(b, i // 3, i % 3)
+
+    def texte(self) -> str:
+        return self._texte
+
+    def valeur(self):
+        return int(self._texte) if self._texte else None
+
+    def _ajouter(self, chiffre: str) -> None:
+        if len(self._texte) < self._max:
+            self._texte += chiffre
+            self.modifie.emit()
+
+    def _effacer(self) -> None:
+        self._texte = self._texte[:-1]
+        self.modifie.emit()
+
+    def _vider(self) -> None:
+        self._texte = ""
+        self.modifie.emit()
+
+
+class _Courbe(QWidget):
+    """Petite courbe des dernières valeurs ADC (échelle fixe 0 à 4095)."""
+
+    def __init__(self, taille: int = 120):
+        super().__init__()
+        self._points = deque(maxlen=taille)
+        self.setMinimumHeight(110)
+
+    def ajouter(self, valeur: int) -> None:
+        self._points.append(valeur)
+        self.update()
+
+    def vider(self) -> None:
+        self._points.clear()
+        self.update()
+
+    def paintEvent(self, _event):
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor("#08111f"))
+        p.setPen(QPen(QColor("#22313f"), 1))
+        for quart in (1, 2, 3):
+            y = self.height() * quart // 4
+            p.drawLine(0, y, self.width(), y)
+        if len(self._points) < 2:
+            return
+        p.setPen(QPen(QColor("#f1c40f"), 2))
+        pas = self.width() / (self._points.maxlen - 1)
+        x0 = self.width() - pas * (len(self._points) - 1)
+        precedent = None
+        for i, valeur in enumerate(self._points):
+            x = x0 + i * pas
+            y = (self.height() - 3) * (1 - min(valeur, ADC_MAX) / ADC_MAX) + 1
+            if precedent is not None:
+                p.drawLine(int(precedent[0]), int(precedent[1]), int(x), int(y))
+            precedent = (x, y)
+
+
+# Couleurs prédéfinies : (nom, (R, V, B), fond du bouton)
+PRESETS_PLACES = [
+    ("Vert", (0, 255, 0), "#239b56"), ("Bleu", (0, 0, 255), "#2f80ed"),
+    ("Rouge", (255, 0, 0), "#c0392b"), ("Orange", (255, 165, 0), "#d68910"),
+    ("Jaune", (255, 255, 0), "#9a7d0a"), ("Blanc", (255, 255, 255), "#7f8c8d"),
+    ("Violet", (160, 32, 240), "#8e44ad"), ("Éteint", (0, 0, 0), "#34495e"),
+]
+PRESETS_ECLAIRAGE = [
+    ("Éteint", (0, 0, 0), "#34495e"), ("25 %", (64, 64, 64), "#7f8c8d"),
+    ("50 %", (128, 128, 128), "#95a5a6"), ("100 %", (255, 255, 255), "#bdc3c7"),
+    ("Rouge", (255, 0, 0), "#c0392b"), ("Vert", (0, 255, 0), "#239b56"),
+    ("Bleu", (0, 0, 255), "#2f80ed"), ("Orange", (255, 165, 0), "#d68910"),
+]
+
+
+def _style_place(rvb: tuple, coche: bool) -> str:
+    r, v, b = rvb
+    fond = f"rgb({r},{v},{b})" if any(rvb) else "#1c2128"
+    texte = "#000000" if 0.299 * r + 0.587 * v + 0.114 * b > 140 else "#ffffff"
+    bord = "#ffffff" if coche else "#4a545f"
+    epaisseur = 6 if coche else 2
+    return (f"QPushButton {{ background: {fond}; color: {texte};"
+            f" border: {epaisseur}px solid {bord}; border-radius: 12px;"
+            " font-size: 20px; font-weight: bold; }")
+
+
+# =============================================================================
+# Page
+# =============================================================================
 class PageCan(QWidget):
     retour_demande = pyqtSignal()
 
@@ -196,13 +455,17 @@ class PageCan(QWidget):
         self._bus = None
         self._sequence = 0
         self._compteur_hb = 0
-        self._attentes = {}      # séquence -> [nom, IDs attendus, réponses]
+        self._attentes = {}      # séquence -> {"lot": ..., "attendus": {...}}
         self._vus = {}           # ID heartbeat -> (instant, compteur, état)
         self._hb_autre = float("-inf")   # dernier 0x040 d'un autre programme
         self._ouverture = 0.0
+        self._couleurs_places = {n: (0, 0, 0) for n in PLACES_BORNE}
+        self._adc = {"derniere": None, "instant": None, "min": None,
+                     "max": None, "nb": 0}
 
         self.setObjectName("can")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet(STYLE_PAGE)
 
         self._timer_rx = QTimer(self)
         self._timer_rx.timeout.connect(self._recevoir)
@@ -211,7 +474,7 @@ class PageCan(QWidget):
 
         racine = QVBoxLayout(self)
 
-        # --- Haut : retour et état ---
+        # --- Haut : retour, état du bus, cartes STM32 ---
         haut = QHBoxLayout()
         haut.addWidget(_bouton("← Retour", self.retour_demande.emit, "#2f80ed"))
         self._etat_bus = QLabel("")
@@ -220,68 +483,51 @@ class PageCan(QWidget):
 
         cartes = QHBoxLayout()
         self._labels_stm = {}
-        for can_id, nom in HEARTBEATS_STM.items():
+        for can_id in HEARTBEATS_STM:
             label = QLabel()
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self._labels_stm[can_id] = label
             cartes.addWidget(label, 1)
         racine.addLayout(cartes)
 
-        self._luminosite = QLabel("Luminosité : -")
+        # --- Gauche : sections ---
+        self._pile = QStackedWidget()
+        sections = [("Liaison", self._construire_liaison()),
+                    ("DEL", self._construire_del()),
+                    ("Lumière", self._construire_lumiere()),
+                    ("Billet", self._construire_billet()),
+                    ("Trame libre", self._construire_trame_libre())]
+
+        navigation = QHBoxLayout()
+        self._groupe_nav = QButtonGroup(self)
+        self._groupe_nav.setExclusive(True)
+        for i, (nom, contenu) in enumerate(sections):
+            b = QPushButton(nom)
+            b.setCheckable(True)
+            b.setMinimumHeight(48)
+            b.setStyleSheet(
+                "QPushButton { background: #34495e; color: white;"
+                " font-size: 17px; font-weight: bold; border-radius: 12px; }"
+                "QPushButton:checked { background: #2f80ed; }")
+            self._groupe_nav.addButton(b, i)
+            navigation.addWidget(b)
+            self._pile.addWidget(_defilable(contenu))
+        self._groupe_nav.idClicked.connect(self._pile.setCurrentIndex)
+        self._groupe_nav.button(1).setChecked(True)     # ouvre sur « DEL »
+        self._pile.setCurrentIndex(1)
+
         self._reponse = QLabel("Dernière commande : -")
-        racine.addWidget(self._luminosite)
-        racine.addWidget(self._reponse)
+        self._reponse.setWordWrap(True)
+        self._reponse.setMinimumHeight(60)
+        self._reponse.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self._reponse.setStyleSheet(
+            "background: #0a1322; border-radius: 10px; padding: 6px;"
+            " font-size: 15px;")
 
-        # --- Gauche : commandes (défilables) ---
-        commandes = QWidget()
-        commandes.setObjectName("commandes")
-        c = QVBoxLayout(commandes)
-
-        c.addWidget(_titre_section("Liaison"))
-        self._case_hb = QCheckBox("Heartbeat RPi automatique (500 ms)")
-        self._case_hb.toggled.connect(self._basculer_heartbeat)
-        c.addWidget(self._case_hb)
-        ligne = QHBoxLayout()
-        ligne.addWidget(_bouton("ARRÊT", self._arret, "#c0392b"))
-        ligne.addWidget(_bouton("Réarmer", self._rearmer, "#239b56"))
-        ligne.addWidget(_bouton("Synchro", self._synchro))
-        c.addLayout(ligne)
-
-        c.addWidget(_titre_section("DEL d'une place"))
-        self._place = _Selecteur("Place ", 1, 14)
-        c.addWidget(self._place)
-        couleurs = [("Vert", (0, 255, 0, 0), "#239b56"),
-                    ("Bleu", (0, 0, 255, 0), "#2f80ed"),
-                    ("Rouge", (255, 0, 0, 0), "#c0392b"),
-                    ("Orange", (255, 165, 0, 0), "#d68910"),
-                    ("Jaune clign.", (255, 255, 0, 1), "#9a7d0a"),
-                    ("Éteint", (0, 0, 0, 0), "#34495e")]
-        grille = QGridLayout()
-        for i, (nom, rvbm, fond) in enumerate(couleurs):
-            grille.addWidget(
-                _bouton(nom, lambda v=rvbm: self._del_place(v), fond),
-                i // 3, i % 3)
-        c.addLayout(grille)
-
-        c.addWidget(_titre_section("Éclairage blanc"))
-        self._niveau = _Selecteur("Niveau ", 0, 2)
-        c.addWidget(self._niveau)
-        c.addWidget(self._niveau)
-        ligne = QHBoxLayout()
-        for nom, v in (("0", 0), ("25 %", 64), ("50 %", 128), ("100 %", 255)):
-            ligne.addWidget(_bouton(nom, lambda v=v: self._eclairage(v)))
-        c.addLayout(ligne)
-
-        c.addWidget(_titre_section("Trame libre (hexadécimal)"))
-        self._clavier = _ClavierHex(self._trame_libre)
-        c.addWidget(self._clavier)
-        ligne.addWidget(_bouton("Envoyer", self._trame_libre))
-        c.addLayout(ligne)
-        c.addStretch(1)
-
-        defilement = QScrollArea()
-        defilement.setWidgetResizable(True)
-        defilement.setWidget(commandes)
+        gauche = QVBoxLayout()
+        gauche.addLayout(navigation)
+        gauche.addWidget(self._pile, 1)
+        gauche.addWidget(self._reponse)
 
         # --- Droite : journal ---
         self._journal = QPlainTextEdit()
@@ -289,7 +535,7 @@ class PageCan(QWidget):
         self._journal.setMaximumBlockCount(300)
         self._journal.setStyleSheet(
             "background: #08111f; color: #e8eef7; font-family: monospace;"
-            " font-size: 14px;")
+            " font-size: 13px;")
         self._masquer = QCheckBox("Masquer heartbeats et luminosité")
         self._masquer.setChecked(True)
 
@@ -299,13 +545,178 @@ class PageCan(QWidget):
         droite.addWidget(_bouton("Effacer le journal", self._journal.clear))
 
         corps = QHBoxLayout()
-        corps.addWidget(defilement, 1)
-        corps.addLayout(droite, 1)
+        corps.addLayout(gauche, 3)
+        corps.addLayout(droite, 2)
         racine.addLayout(corps, 1)
 
         self._rafraichir_cartes()
+        self._maj_pave()
 
-    # --- Ouverture / fermeture avec la page ---------------------------
+    # =========================================================================
+    # Construction des sections
+    # =========================================================================
+    def _construire_liaison(self) -> QWidget:
+        page = QWidget()
+        c = QVBoxLayout(page)
+        c.addWidget(_titre_section("Liaison"))
+        self._case_hb = QCheckBox("Heartbeat RPi automatique (500 ms)")
+        self._case_hb.toggled.connect(self._basculer_heartbeat)
+        c.addWidget(self._case_hb)
+        ligne = QHBoxLayout()
+        ligne.addWidget(_bouton("ARRÊT", self._arret, "#c0392b"))
+        ligne.addWidget(_bouton("Réarmer", self._rearmer, "#239b56"))
+        ligne.addWidget(_bouton("Synchro", self._synchro))
+        c.addLayout(ligne)
+        c.addStretch(1)
+        return page
+
+    def _construire_del(self) -> QWidget:
+        page = QWidget()
+        c = QVBoxLayout(page)
+
+        # --- Places (DEL paires 2 à 14) ---
+        c.addWidget(_titre_section(
+            "Places 1 à 7 (DEL paires 2 à 14, dessus de la plaque)"))
+        rangee = QHBoxLayout()
+        self._boutons_place = {}
+        for n in PLACES_BORNE:
+            b = QPushButton(f"P{n}")
+            b.setCheckable(True)
+            b.setMinimumHeight(56)
+            b.toggled.connect(lambda _=False, n=n: self._styler_place(n))
+            self._boutons_place[n] = b
+            rangee.addWidget(b)
+        self._boutons_place[PLACES_BORNE[0]].setChecked(True)
+        for n in PLACES_BORNE:
+            self._styler_place(n)
+        c.addLayout(rangee)
+
+        selection = QHBoxLayout()
+        selection.addWidget(_bouton("Toutes", lambda: self._cocher_places(True)))
+        selection.addWidget(_bouton("Aucune", lambda: self._cocher_places(False)))
+        self._case_clignote = QCheckBox("Clignotant 1 Hz")
+        self._case_clignote.setStyleSheet("font-size: 18px; font-weight: bold;")
+        selection.addWidget(self._case_clignote)
+        c.addLayout(selection)
+
+        self._couleur_place = _SelecteurCouleur(PRESETS_PLACES)
+        self._couleur_place.preset_choisi.connect(self._appliquer_places)
+        c.addWidget(self._couleur_place)
+        c.addWidget(_bouton("Appliquer aux places cochées",
+                            self._appliquer_places, "#239b56"))
+        c.addWidget(_note("Le fond d'un bouton Pn = dernière couleur envoyée "
+                          "à cette place."))
+
+        # --- Éclairage (DEL impaires 1 à 15) ---
+        c.addSpacing(10)
+        c.addWidget(_titre_section(
+            f"Éclairage (DEL impaires 1 à 15, dessous de la plaque, "
+            f"niveau {NIVEAU_BORNE})"))
+        self._couleur_eclairage = _SelecteurCouleur(PRESETS_ECLAIRAGE,
+                                                    (255, 255, 255))
+        self._couleur_eclairage.preset_choisi.connect(self._appliquer_eclairage)
+        c.addWidget(self._couleur_eclairage)
+        c.addWidget(_bouton("Appliquer à l'éclairage",
+                            self._appliquer_eclairage, "#239b56"))
+        c.addWidget(_note("Les 8 DEL impaires forment un seul groupe : le "
+                          "protocole (ECLAIRAGE_CMD) donne une seule couleur "
+                          "pour tout le niveau."))
+
+        c.addSpacing(10)
+        c.addWidget(_bouton("Tout éteindre (15 DEL)", self._tout_eteindre,
+                            "#c0392b"))
+        c.addStretch(1)
+        return page
+
+    def _construire_lumiere(self) -> QWidget:
+        page = QWidget()
+        c = QVBoxLayout(page)
+        c.addWidget(_titre_section("Capteur de luminosité (T01) — ADC brut"))
+
+        self._adc_valeur = QLabel("-")
+        self._adc_valeur.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._adc_valeur.setStyleSheet("font-size: 64px; font-weight: bold;")
+        c.addWidget(self._adc_valeur)
+
+        self._adc_barre = QProgressBar()
+        self._adc_barre.setRange(0, ADC_MAX)
+        self._adc_barre.setTextVisible(False)
+        self._adc_barre.setFixedHeight(26)
+        self._adc_barre.setStyleSheet(
+            "QProgressBar { background: #08111f; border-radius: 8px; }"
+            "QProgressBar::chunk { background: #f1c40f; border-radius: 8px; }")
+        c.addWidget(self._adc_barre)
+
+        self._adc_detail = QLabel("En attente d'une trame LUMINOSITE_ETAT "
+                                  "(0x320)…")
+        self._adc_detail.setWordWrap(True)
+        self._adc_detail.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._adc_detail.setStyleSheet("font-size: 16px;")
+        c.addWidget(self._adc_detail)
+
+        self._adc_courbe = _Courbe()
+        c.addWidget(self._adc_courbe)
+
+        ligne = QHBoxLayout()
+        ligne.addWidget(_bouton("Demander une mesure (synchro)", self._synchro))
+        ligne.addWidget(_bouton("Remettre min/max à zéro", self._adc_reset))
+        c.addLayout(ligne)
+        c.addStretch(1)
+        return page
+
+    def _construire_billet(self) -> QWidget:
+        page = QWidget()
+        c = QVBoxLayout(page)
+        c.addWidget(_titre_section("Impression d'un billet (T05)"))
+
+        corps = QHBoxLayout()
+        self._pave = _PaveNumerique(6)
+        self._pave.modifie.connect(self._maj_pave)
+        corps.addWidget(self._pave)
+
+        droite = QVBoxLayout()
+        self._affiche_numero = QLabel()
+        self._affiche_numero.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._affiche_numero.setStyleSheet(
+            "font-size: 46px; font-weight: bold; background: #08111f;"
+            " border-radius: 12px; padding: 8px;")
+        droite.addWidget(self._affiche_numero)
+        rangee_place = QHBoxLayout()
+        rangee_place.addWidget(_bouton("−", lambda: self._changer_place(-1)))
+        self._affiche_place = QLabel()
+        self._affiche_place.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._affiche_place.setStyleSheet("font-size: 24px; font-weight: bold;")
+        rangee_place.addWidget(self._affiche_place, 1)
+        rangee_place.addWidget(_bouton("+", lambda: self._changer_place(1)))
+        droite.addLayout(rangee_place)
+        self._place_billet = 1
+        self._changer_place(0)
+        droite.addWidget(_note(
+            "Numéro de transaction (6 chiffres max) et place (1 à 14, validée "
+            "par la Borne mais non imprimée). Le code-barres est fait par la "
+            "Borne à partir du numéro; la date est celle du Raspberry Pi."))
+        self._bouton_imprimer = _bouton("Imprimer le billet", self._imprimer,
+                                        "#239b56")
+        self._bouton_imprimer.setMinimumHeight(70)
+        droite.addWidget(self._bouton_imprimer)
+        droite.addStretch(1)
+        corps.addLayout(droite, 1)
+        c.addLayout(corps)
+        c.addStretch(1)
+        return page
+
+    def _construire_trame_libre(self) -> QWidget:
+        page = QWidget()
+        c = QVBoxLayout(page)
+        c.addWidget(_titre_section("Trame libre (hexadécimal)"))
+        self._clavier = _ClavierHex(self._trame_libre)
+        c.addWidget(self._clavier)
+        c.addStretch(1)
+        return page
+
+    # =========================================================================
+    # Ouverture / fermeture avec la page
+    # =========================================================================
     def showEvent(self, event):
         super().showEvent(event)
         if self._bus is None:
@@ -329,7 +740,9 @@ class PageCan(QWidget):
             self._bus.shutdown()
             self._bus = None
 
-    # --- Réception ----------------------------------------------------
+    # =========================================================================
+    # Réception
+    # =========================================================================
     def _recevoir(self):
         if self._bus is not None:
             try:
@@ -341,6 +754,7 @@ class PageCan(QWidget):
             except (can.CanError, OSError) as e:
                 self._etat_bus.setText(f"Erreur de réception : {e}")
         self._rafraichir_cartes()
+        self._rafraichir_age_adc()
 
     def _traiter(self, message):
         if (message.is_extended_id or message.is_error_frame
@@ -353,15 +767,16 @@ class PageCan(QWidget):
 
         if can_id in HEARTBEATS_STM and len(d) == 2:
             self._vus[can_id] = (time.monotonic(), d[0], d[1])
-        elif can_id == LUMINOSITE_ETAT:
-            self._luminosite.setText(f"Luminosité : {decoder(can_id, d)}")
+        elif can_id == LUMINOSITE_ETAT and len(d) == 2:
+            self._maj_adc(d)
 
-        if d and d[0] in self._attentes:
-            attente = self._attentes[d[0]]
-            if can_id in attente[1]:
-                attente[2].append(f"{NOMS[can_id]} : {decoder(can_id, d)}")
-                self._reponse.setText(
-                    f"{attente[0]} → " + "\n".join(attente[2]))
+        attente = self._attentes.get(d[0]) if d else None
+        if attente is not None and can_id in attente["attendus"]:
+            lot = attente["lot"]
+            lot["recues"] += 1
+            lot["lignes"].append(
+                f"{NOMS.get(can_id, hex(can_id))} : {decoder(can_id, d)}")
+            self._reponse.setText(self._texte_lot(lot, final=False))
 
         bavarde = (can_id in HEARTBEATS_STM or can_id == HEARTBEAT_RPI
                    or can_id == LUMINOSITE_ETAT)
@@ -384,7 +799,49 @@ class PageCan(QWidget):
                     f"background: {fond}; border-radius: 10px; padding: 8px;"
                     " font-weight: bold;")
 
-    # --- Envoi --------------------------------------------------------
+    # =========================================================================
+    # Luminosité
+    # =========================================================================
+    def _maj_adc(self, d: bytes) -> None:
+        valeur, autre = lire_adc(d)
+        a = self._adc
+        a["derniere"], a["instant"] = valeur, time.monotonic()
+        a["min"] = valeur if a["min"] is None else min(a["min"], valeur)
+        a["max"] = valeur if a["max"] is None else max(a["max"], valeur)
+        a["nb"] += 1
+
+        self._adc_valeur.setText(f"{valeur}")
+        self._adc_barre.setValue(min(valeur, ADC_MAX))
+        self._adc_courbe.ajouter(valeur)
+
+        texte = (f"{valeur / ADC_MAX * 100:.1f} % de l'échelle   "
+                 f"≈ {valeur / ADC_MAX * ADC_VREF:.2f} V\n"
+                 f"min {a['min']}   max {a['max']}   trames : {a['nb']}   "
+                 f"octets : {d.hex(' ').upper()}")
+        if autre is not None:
+            texte += (f"\nOrdre des octets incertain : {autre} si inversés "
+                      "(voir ORDRE_OCTETS_LUMINOSITE)")
+        self._adc_detail.setText(texte)
+
+    def _rafraichir_age_adc(self) -> None:
+        instant = self._adc["instant"]
+        if instant is None:
+            return
+        age = time.monotonic() - instant
+        if age > 2.0:
+            self._adc_valeur.setStyleSheet(
+                "font-size: 64px; font-weight: bold; color: #7f8c8d;")
+        else:
+            self._adc_valeur.setStyleSheet("font-size: 64px; font-weight: bold;")
+
+    def _adc_reset(self) -> None:
+        self._adc.update(min=self._adc["derniere"], max=self._adc["derniere"],
+                         nb=0)
+        self._adc_courbe.vider()
+
+    # =========================================================================
+    # Envoi
+    # =========================================================================
     def _noter(self, sens: str, can_id: int, d: bytes):
         self._journal.appendPlainText(
             f"{time.strftime('%H:%M:%S')} {sens} {can_id:03X} "
@@ -405,24 +862,63 @@ class PageCan(QWidget):
             self._noter("TX", can_id, bytes(data))
         return True
 
-    def _commande(self, nom: str, can_id: int, suite: list, attendus: set):
-        """Envoie [séquence] + suite et vérifie qu'une réponse arrive."""
+    # --- Commandes avec séquence et accusé (une seule ou en groupe) ---------
+    def _lancer(self, nom: str, elements: list,
+                delai: int = DELAI_REPONSE_MS) -> None:
+        """Envoie chaque élément avec sa propre séquence et compte les accusés.
+
+        element = {"id": ID, "suite": [octets après la séquence],
+                   "attendus": {ID des accusés},
+                   "accuses": nombre d'accusés attendus (1 par défaut),
+                   "plus": [(ID, suite), ...]   # trames supplémentaires de
+                                                # même séquence (optionnel)}
+        """
+        if not elements:
+            return
+        lot = {"nom": nom,
+               "total": sum(e.get("accuses", 1) for e in elements),
+               "recues": 0,
+               "lignes": [], "seqs": [], "echecs": 0}
+        for i, element in enumerate(elements):
+            QTimer.singleShot(i * PAUSE_LOT_MS,
+                              lambda e=element: self._envoyer_element(lot, e))
+        pause = (len(elements) - 1) * PAUSE_LOT_MS
+        QTimer.singleShot(pause + delai, lambda: self._bilan(lot, delai))
+        self._reponse.setText(self._texte_lot(lot, final=False))
+
+    def _envoyer_element(self, lot: dict, element: dict) -> None:
         self._sequence = (self._sequence + 1) % 255     # 0xFF est réservé
         sequence = self._sequence
-        attente = [nom, attendus, []]
-        self._attentes[sequence] = attente
-        if not self._envoyer(can_id, [sequence] + suite):
-            return
-        self._reponse.setText(f"{nom} (séq {sequence}) : en attente…")
-        QTimer.singleShot(DELAI_REPONSE_MS,
-                          lambda: self._verifier(sequence, attente))
+        self._attentes[sequence] = {"lot": lot, "attendus": element["attendus"]}
+        lot["seqs"].append(sequence)
+        ok = self._envoyer(element["id"], [sequence] + element["suite"])
+        for can_id, suite in element.get("plus", ()):
+            ok = self._envoyer(can_id, [sequence] + suite) and ok
+        if not ok:
+            lot["echecs"] += 1
 
-    def _verifier(self, sequence: int, attente: list):
-        if not attente[2]:
-            self._reponse.setText(
-                f"{attente[0]} (séq {sequence}) : AUCUNE RÉPONSE "
-                f"après {DELAI_REPONSE_MS} ms")
+    def _bilan(self, lot: dict, delai: int) -> None:
+        self._reponse.setText(self._texte_lot(lot, final=True, delai=delai))
+        for sequence in lot["seqs"]:
+            if self._attentes.get(sequence, {}).get("lot") is lot:
+                del self._attentes[sequence]
 
+    @staticmethod
+    def _texte_lot(lot: dict, final: bool, delai: int = 0) -> str:
+        texte = f"{lot['nom']} : {lot['recues']}/{lot['total']} accusé(s)"
+        if final and lot["recues"] == 0:
+            texte += f" — AUCUNE RÉPONSE après {delai} ms"
+        elif final and lot["recues"] < lot["total"]:
+            texte += f" — {lot['total'] - lot['recues']} MANQUANT(S)"
+        elif not final and lot["recues"] < lot["total"]:
+            texte += " (en attente…)"
+        if lot["echecs"]:
+            texte += f" — {lot['echecs']} envoi(s) échoué(s)"
+        if lot["lignes"]:
+            texte += "\n" + "\n".join(lot["lignes"][-4:])
+        return texte
+
+    # --- Liaison -------------------------------------------------------------
     def _basculer_heartbeat(self, actif: bool):
         if actif:
             self._timer_hb.start(500)
@@ -445,22 +941,84 @@ class PageCan(QWidget):
         self._envoyer(ARRET_RPI, [0x01, 6, 0])
 
     def _rearmer(self):
-        self._commande("Réarmement", REARMEMENT_CMD, [0x01],
-                       REPONSES_REARMEMENT)
+        self._lancer("Réarmement",
+                     [{"id": REARMEMENT_CMD, "suite": [0x01],
+                       "attendus": REPONSES_REARMEMENT}])
 
     def _synchro(self):
-        self._envoyer(SYNCHRO_CMD, [0x01])
+        self._envoyer(SYNCHRO_CMD, [0x01])      # 0x01 = capteurs
 
-    def _del_place(self, rvbm: tuple):
-        place = self._place.value()
-        self._commande(f"DEL place {place}", DEL_PLACE_CMD,
-                       [place, *rvbm], ACCUSES_DEL)
+    # --- DEL -----------------------------------------------------------------
+    def _styler_place(self, n: int) -> None:
+        b = self._boutons_place[n]
+        b.setStyleSheet(_style_place(self._couleurs_places[n], b.isChecked()))
 
-    def _eclairage(self, v: int):
-        niveau = self._niveau.value()
-        self._commande(f"Éclairage niveau {niveau}", ECLAIRAGE_CMD,
-                       [niveau, v, v, v], ACCUSES_ECLAIRAGE)
+    def _cocher_places(self, coche: bool) -> None:
+        for b in self._boutons_place.values():
+            b.setChecked(coche)
 
+    def _elements_place(self, n: int, rvb: tuple, mode: int) -> dict:
+        return {"id": DEL_PLACE_CMD, "suite": [n, *rvb, mode],
+                "attendus": ACCUSE_DEL_BORNE}
+
+    def _elements_eclairage(self, rvb: tuple) -> dict:
+        return {"id": ECLAIRAGE_CMD, "suite": [NIVEAU_BORNE, *rvb],
+                "attendus": ACCUSE_ECLAIRAGE_BORNE}
+
+    def _appliquer_places(self) -> None:
+        cochees = [n for n, b in self._boutons_place.items() if b.isChecked()]
+        if not cochees:
+            self._reponse.setText("Coche au moins une place (P1 à P7).")
+            return
+        rvb = self._couleur_place.rvb()
+        mode = 1 if self._case_clignote.isChecked() else 0
+        for n in cochees:
+            self._couleurs_places[n] = rvb
+            self._styler_place(n)
+        noms = ", ".join(f"P{n}" for n in cochees)
+        self._lancer(f"DEL {noms}",
+                     [self._elements_place(n, rvb, mode) for n in cochees])
+
+    def _appliquer_eclairage(self) -> None:
+        rvb = self._couleur_eclairage.rvb()
+        self._lancer(f"Éclairage niveau {NIVEAU_BORNE}",
+                     [self._elements_eclairage(rvb)])
+
+    def _tout_eteindre(self) -> None:
+        eteint = (0, 0, 0)
+        elements = []
+        for n in PLACES_BORNE:
+            self._couleurs_places[n] = eteint
+            self._styler_place(n)
+            elements.append(self._elements_place(n, eteint, 0))
+        elements.append(self._elements_eclairage(eteint))
+        self._lancer("Tout éteindre", elements)
+
+    # --- Billet --------------------------------------------------------------
+    def _maj_pave(self) -> None:
+        texte = self._pave.texte()
+        self._affiche_numero.setText(texte.rjust(6, "0") if texte else "- - - - - -")
+
+    def _changer_place(self, delta: int) -> None:
+        self._place_billet = max(1, min(14, self._place_billet + delta))
+        self._affiche_place.setText(f"Place {self._place_billet}")
+
+    def _imprimer(self) -> None:
+        numero = self._pave.valeur()
+        if numero is None:
+            self._reponse.setText("Entre un numéro avec le pavé avant d'imprimer.")
+            return
+        maintenant = datetime.now()
+        self._lancer(
+            f"Billet n° {numero:06d}",
+            [{"id": IMPRESSION_CMD,
+              "suite": suite_impression_cmd(numero, self._place_billet),
+              "plus": [(IMPRESSION_DATE, suite_impression_date(maintenant))],
+              "attendus": ACCUSE_IMPRESSION,
+              "accuses": 2}],      # « validée » puis « envoyée sur UART »
+            delai=DELAI_IMPRESSION_MS)
+
+    # --- Trame libre ---------------------------------------------------------
     def _trame_libre(self):
         try:
             can_id = int(self._clavier.saisie["id"], 16)
