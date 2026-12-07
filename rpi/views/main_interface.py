@@ -35,6 +35,14 @@ LUX_MAX = 1000        # au-dessus : 100 % (plein jour)
 LISSAGE = 0.2         # 0..1 : plus petit = plus doux
 SEUIL_CHANGEMENT = 3  # % minimum d'écart avant de changer l'écran
 
+# --- Capteur de luminosité reçu par CAN (valeur ADC brute) ---
+ID_LUMINOSITE_ETAT = 0x320   # 2 octets, poids faible en premier
+ADC_SEUIL_BAS = 1000         # en dessous : LUM_FAIBLE
+ADC_SEUIL_HAUT = 2200        # au-dessus : LUM_FORTE ; entre les deux : LUM_MOYENNE
+LUM_FAIBLE = 40              # %
+LUM_MOYENNE = 80             # %
+LUM_FORTE = 100              # %
+
 
 class _FiltreTactile(QObject):
     """Signale chaque toucher à l'interface, sans jamais consommer l'événement."""
@@ -98,6 +106,7 @@ class InterfacePrincipale(QMainWindow):
         self._luminosite = 100
         self._auto = False
         self._lux_lisse = None
+        self._palier_can = None      # dernier palier demandé par le capteur CAN
         self._voile = _VoileLuminosite(self)
 
         # Page d'accueil (fournie par T01).
@@ -217,6 +226,29 @@ class InterfacePrincipale(QMainWindow):
     @property
     def luminosite(self) -> int:
         return self._luminosite
+
+    # --- Capteur de lumière du STM32, reçu par le bus CAN ---
+    def traiter_trame_can(self, can_id: int, data: bytes) -> None:
+        """Reçoit toutes les trames CAN ; ne traite que la luminosité.
+
+        La luminosité n'est changée que lorsque le palier change : le curseur
+        de la page de test reste donc utilisable entre deux changements.
+        Ne réveille pas l'écran.
+        """
+        if can_id != ID_LUMINOSITE_ETAT or len(data) != 2:
+            return
+        palier = self._adc_vers_pourcentage(int.from_bytes(data, "little"))
+        if palier != self._palier_can:
+            self._palier_can = palier
+            self.definir_luminosite_ecran(palier)
+
+    @staticmethod
+    def _adc_vers_pourcentage(valeur: int) -> int:
+        if valeur < ADC_SEUIL_BAS:
+            return LUM_FAIBLE
+        if valeur <= ADC_SEUIL_HAUT:
+            return LUM_MOYENNE
+        return LUM_FORTE
 
     # --- Mode automatique (capteur de lumière ambiante) ---
     def definir_luminosite_auto(self, active: bool) -> None:
