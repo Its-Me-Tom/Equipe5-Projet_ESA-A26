@@ -10,9 +10,9 @@ import sys
 
 from PyQt6.QtWidgets import QApplication
 
-from views.david.main_interface import InterfacePrincipale
-from views.david.page_parking import PageParking
-from views.david.pages_annexes import PageMoteur, PageRetrait, creer_page_test
+from views.main_interface import InterfacePrincipale
+from views.page_parking import PageParking
+from views.pages_annexes import PageMoteur, PageRetrait, creer_page_test
 
 
 def main():

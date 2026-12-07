@@ -16,7 +16,7 @@ en 500 ms, puis résultat final distinct (terminée, interrompue ou défaut).
 """
 
 import config
-from hardware.tom import protocole_can as proto
+from hardware import protocole_can as proto
 from horloge import Horloge
 from models import stationnement as etats_stationnement
 from models import t04_gestion_transactions as etats_transaction

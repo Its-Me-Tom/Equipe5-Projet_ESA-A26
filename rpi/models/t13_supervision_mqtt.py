@@ -18,7 +18,7 @@ import queue
 
 import config
 from format_carte import carte_vers_texte, texte_vers_carte
-from hardware.tom import protocole_can as proto
+from hardware import protocole_can as proto
 from horloge import Horloge
 from models import stationnement as etats
 from models.erreurs import CarteInconnue, ErreurEsa, OperationRepetee

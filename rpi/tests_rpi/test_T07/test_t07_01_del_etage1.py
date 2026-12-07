@@ -28,8 +28,8 @@ import time
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 import config
-from hardware.tom import protocole_can as proto
-from hardware.tom.can_manager import CanManager
+from hardware import protocole_can as proto
+from hardware.can_manager import CanManager
 from horloge import Horloge
 from models.t07_gestion_eclairage import GestionEclairage
 from simulation.faux_stm32 import FauxStm32
@@ -282,9 +282,11 @@ def decoder_trame(can_id: int, donnees) -> str:
 
 
 # ---------- Banc CAN seul (T07) : bus + faux STM32, avec trace des trames ----------
+# Couleurs lues dans config.COULEURS_DEL (les valeurs peuvent changer)
 NOMS_COULEURS = {
-    (0, 255, 0, 0): "vert", (0, 0, 255, 0): "bleu", (255, 0, 0, 0): "rouge",
-    (255, 165, 0, 0): "orange", (255, 255, 0, 1): "jaune clignotant", (0, 0, 0, 0): "éteinte",
+    config.COULEURS_DEL["LIBRE"]: "vert", config.COULEURS_DEL["RESERVE"]: "bleu",
+    config.COULEURS_DEL["OCCUPE"]: "rouge", config.COULEURS_DEL["MAINTENANCE"]: "orange",
+    config.COULEURS_DEL["DEFAUT"]: "jaune clignotant", (0, 0, 0, 0): "éteinte",
 }
 
 
@@ -407,12 +409,12 @@ for place in PLACES_A_TESTER:
     banc.executer(2, jusqua=lambda: tout_confirme([place]))
     verifier(f"{place} : accusé « appliqué » du STM32 Borne", eclairage.confirmations[place], True)
     verifier(f"{place} : trame envoyée (place, R, V, B, mode)", banc.trames(proto.DEL_PLACE_CMD)[-1][1:6],
-             [numero, 255, 0, 0, 0])
+             [numero, *config.COULEURS_DEL["OCCUPE"]])
 
     if MATERIEL_REEL:
         confirmer(f"Seule la DEL de {place} est rouge, les autres sont vertes ?")
     else:
-        rouges = [n for n, couleur in banc.faux_stm32.del_places.items() if couleur[:3] == (255, 0, 0)]
+        rouges = [n for n, couleur in banc.faux_stm32.del_places.items() if couleur[:3] == config.COULEURS_DEL["OCCUPE"][:3]]
         verifier(f"{place} : seule la sortie {numero} est rouge", rouges, [numero])
 
     eclairage.definir_etat_place(place, "LIBRE")

@@ -9,7 +9,7 @@ from .page_can_test import creer_bouton_page_can
 from .page_parking import (COULEURS, LIBELLES, LIBRE, MAINTENANCE, OCCUPE,
                            RESERVE, BoutonTexteAjuste)
 
-from hardware.david import ServoMot
+from hardware import ServoMot
 PWM_MIN = 30   # %, limite basse du moteur
 PWM_MAX = 90   # %, limite haute du moteur
 

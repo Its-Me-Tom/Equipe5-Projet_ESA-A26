@@ -2,7 +2,7 @@ import sys
 
 from PyQt6.QtWidgets import QApplication
 
-from views.tom.main_window import MainWindow
+from views.main_window import MainWindow
 from controllers.main_controller import MainController
 
 

@@ -21,7 +21,7 @@ défauts.
 import can
 
 import config
-from hardware.tom import protocole_can as proto
+from hardware import protocole_can as proto
 
 # Fonctions de chaque STM32 (T07 : chaque carte pilote la plaque la plus
 # proche, voir models/t07_gestion_eclairage.py)

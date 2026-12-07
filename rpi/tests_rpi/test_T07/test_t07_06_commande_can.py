@@ -22,8 +22,8 @@ import os
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 import config
-from hardware.tom import protocole_can as proto
-from hardware.tom.can_manager import CanManager
+from hardware import protocole_can as proto
+from hardware.can_manager import CanManager
 from horloge import Horloge
 from models.stationnement import Stationnement
 from models.t07_gestion_eclairage import carte_de_place, GestionEclairage
@@ -266,9 +266,11 @@ def decoder_trame(can_id: int, donnees) -> str:
 
 
 # ---------- Banc CAN seul (T07) : bus + faux STM32, avec trace des trames ----------
+# Couleurs lues dans config.COULEURS_DEL (les valeurs peuvent changer)
 NOMS_COULEURS = {
-    (0, 255, 0, 0): "vert", (0, 0, 255, 0): "bleu", (255, 0, 0, 0): "rouge",
-    (255, 165, 0, 0): "orange", (255, 255, 0, 1): "jaune clignotant", (0, 0, 0, 0): "éteinte",
+    config.COULEURS_DEL["LIBRE"]: "vert", config.COULEURS_DEL["RESERVE"]: "bleu",
+    config.COULEURS_DEL["OCCUPE"]: "rouge", config.COULEURS_DEL["MAINTENANCE"]: "orange",
+    config.COULEURS_DEL["DEFAUT"]: "jaune clignotant", (0, 0, 0, 0): "éteinte",
 }
 
 
@@ -374,7 +376,7 @@ banc.executer(0.5)
 trame = banc.trames(proto.DEL_PLACE_CMD)[-1]
 info("DB0 séquence | DB1 place 1-14 | DB2 R | DB3 V | DB4 B | DB5 mode (0 fixe, 1 clignotant)")
 verifier("Longueur (DLC)", len(trame), 6)
-verifier("Place globale, R, V, B, mode", trame[1:6], [10, 255, 165, 0, 0])
+verifier("Place globale, R, V, B, mode", trame[1:6], [10, *config.COULEURS_DEL["MAINTENANCE"]])
 verifier("Numéro de séquence entre 0 et 254", 0 <= trame[0] <= 254, True)
 
 etape("2. Encodage de ECLAIRAGE_CMD (0x130, DLC 5) : niveau 1 à 200")

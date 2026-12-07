@@ -15,7 +15,7 @@ t04_pages_paiement_completes.py (mêmes classes, mêmes méthodes).
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
 
-from views.tom.formatage import formater_argent, formater_transaction
+from views.formatage import formater_argent, formater_transaction
 
 
 class PageTarification(QWidget):

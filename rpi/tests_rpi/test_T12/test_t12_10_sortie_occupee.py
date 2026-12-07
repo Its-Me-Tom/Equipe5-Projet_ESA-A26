@@ -37,7 +37,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 import config
 from controllers.service_rpi import ServiceRPi
 from format_carte import carte_vers_texte, decrire_carte
-from hardware.tom.t02_lecteur_rfid import LecteurRFID
+from hardware.t02_lecteur_rfid import LecteurRFID
 from horloge import Horloge
 from simulation.faux_broker import BROKER
 

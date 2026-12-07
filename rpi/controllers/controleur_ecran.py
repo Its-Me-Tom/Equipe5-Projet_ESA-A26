@@ -35,9 +35,9 @@ from controllers.service_worker import ServiceWorker
 from models import stationnement
 from models import t12_gestion_retrait as etats
 # Code de David : seulement lu (constantes des états de PageParking)
-from views.david.page_parking import LIBRE, MAINTENANCE, OCCUPE, RESERVE
-from views.tom.t04_pages_paiement_completes import PagePaiement, PageTarification
-from views.tom.t12_pages_retrait import PageNumeroTransaction, PageSuiviRetrait
+from views.page_parking import LIBRE, MAINTENANCE, OCCUPE, RESERVE
+from views.t04_pages_paiement_completes import PagePaiement, PageTarification
+from views.t12_pages_retrait import PageNumeroTransaction, PageSuiviRetrait
 
 # État logique d'une place -> état de PageParking. L'écran n'a pas d'état
 # « défaut » : la place est montrée en maintenance (non disponible).
