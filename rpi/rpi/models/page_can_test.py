@@ -2,7 +2,8 @@
 
 Sections (boutons en haut à gauche) :
   Liaison      heartbeat RPi, ARRÊT, réarmement, synchro
-  DEL          les 15 DEL de la Borne : 7 places (couleur + clignotant, une
+  DEL          choix de la carte (Borne / Bas / Haut), puis ses places
+               (couleur + clignotant, une
                par une ou plusieurs ensemble) + l'éclairage du dessous
   Lumière      valeur ADC brute du capteur, courbe, min / max
   Billet       pavé numérique -> impression d'un billet
@@ -46,8 +47,6 @@ ETATS_STM = {0: "INITIALISATION", 1: "PRÊT", 2: "OCCUPÉ",
 REPONSES_REARMEMENT = {0x051, 0x052, 0x053}
 ACCUSES_DEL = {0x341, 0x342}
 ACCUSES_ECLAIRAGE = {0x350, 0x351, 0x352}
-ACCUSE_DEL_BORNE = {0x341}            # DEL_ETAGE1_ETAT (places 1 à 7)
-ACCUSE_ECLAIRAGE_BORNE = {0x350}      # ECLAIRAGE_NIVEAU0_ETAT
 ACCUSE_IMPRESSION = {IMPRESSION_ETAT}
 
 NOMS = {
@@ -68,11 +67,22 @@ NOMS = {
     0x360: "IMPRESSION_CMD", 0x361: "IMPRESSION_DATE",
 }
 
-# --- Répartition des DEL sur la carte BORNE (carte_config.h) ----------------
-# Barre de 15 DEL : paires (2, 4 ... 14) = places 1 à 7 (dessus de la plaque);
-# impaires (1, 3 ... 15) = éclairage blanc du niveau 0 (dessous).
-PLACES_BORNE = range(1, 8)       # T07_PREMIERE_PLACE = 1, 7 places
-NIVEAU_BORNE = 0                 # T07_NIVEAU_ECLAIRAGE
+# --- Répartition des DEL par carte (carte_config.h) -------------------------
+# Barre de 15 DEL par carte : paires (2, 4 ... 14) = places (dessus de la
+# plaque); impaires (1, 3 ... 15) = éclairage blanc d'un niveau (dessous).
+# Les trames ne désignent pas la carte : c'est le numéro de place ou de
+# niveau qui décide quel STM32 répond.
+CARTES = {
+    "BORNE": {"places": range(1, 8), "niveau": 0,
+              "accuse_del": {0x341}, "accuse_eclairage": {0x350}},
+    "BAS":   {"places": range(8, 15), "niveau": 1,
+              "accuse_del": {0x342}, "accuse_eclairage": {0x351}},
+    # Le Haut n'a aucune place; ses DEL paires font une décoration arc-en-ciel
+    # qui n'est pas commandable par CAN.
+    "HAUT":  {"places": range(0), "niveau": 2,
+              "accuse_del": set(), "accuse_eclairage": {0x352}},
+}
+CARTE_INITIALE = "BORNE"
 
 # --- Capteur de luminosité (T01) ---------------------------------------------
 ADC_MAX = 4095                   # ADC 12 bits (T01_SEUIL_VARIATION « sur 4096 »)
@@ -459,7 +469,8 @@ class PageCan(QWidget):
         self._vus = {}           # ID heartbeat -> (instant, compteur, état)
         self._hb_autre = float("-inf")   # dernier 0x040 d'un autre programme
         self._ouverture = 0.0
-        self._couleurs_places = {n: (0, 0, 0) for n in PLACES_BORNE}
+        self._couleurs_places = {n: (0, 0, 0) for n in range(1, 15)}
+        self._carte = CARTE_INITIALE
         self._adc = {"derniere": None, "instant": None, "min": None,
                      "max": None, "nb": 0}
 
@@ -574,22 +585,44 @@ class PageCan(QWidget):
         page = QWidget()
         c = QVBoxLayout(page)
 
-        # --- Places (DEL paires 2 à 14) ---
-        c.addWidget(_titre_section(
-            "Places 1 à 7 (DEL paires 2 à 14, dessus de la plaque)"))
+        # --- Choix de la carte ---
+        c.addWidget(_titre_section("Carte à tester"))
+        choix = QHBoxLayout()
+        self._groupe_carte = QButtonGroup(self)
+        self._groupe_carte.setExclusive(True)
+        self._boutons_carte = {}
+        for nom in CARTES:
+            b = QPushButton(nom)
+            b.setCheckable(True)
+            b.setMinimumHeight(52)
+            b.setStyleSheet(
+                "QPushButton { background: #34495e; color: white;"
+                " font-size: 20px; font-weight: bold; border-radius: 12px; }"
+                "QPushButton:checked { background: #8e44ad; }")
+            self._groupe_carte.addButton(b)
+            self._boutons_carte[nom] = b
+            b.clicked.connect(lambda _=False, n=nom: self._choisir_carte(n))
+            choix.addWidget(b)
+        c.addLayout(choix)
+
+        # --- Places (DEL paires) : cachées pour le Haut ---
+        self._groupe_places = QWidget()
+        g = QVBoxLayout(self._groupe_places)
+        g.setContentsMargins(0, 0, 0, 0)
+        self._titre_places = _titre_section("")
+        g.addWidget(self._titre_places)
+
         rangee = QHBoxLayout()
         self._boutons_place = {}
-        for n in PLACES_BORNE:
+        for n in range(1, 15):
             b = QPushButton(f"P{n}")
             b.setCheckable(True)
             b.setMinimumHeight(56)
             b.toggled.connect(lambda _=False, n=n: self._styler_place(n))
             self._boutons_place[n] = b
             rangee.addWidget(b)
-        self._boutons_place[PLACES_BORNE[0]].setChecked(True)
-        for n in PLACES_BORNE:
             self._styler_place(n)
-        c.addLayout(rangee)
+        g.addLayout(rangee)
 
         selection = QHBoxLayout()
         selection.addWidget(_bouton("Toutes", lambda: self._cocher_places(True)))
@@ -597,35 +630,36 @@ class PageCan(QWidget):
         self._case_clignote = QCheckBox("Clignotant 1 Hz")
         self._case_clignote.setStyleSheet("font-size: 18px; font-weight: bold;")
         selection.addWidget(self._case_clignote)
-        c.addLayout(selection)
+        g.addLayout(selection)
 
         self._couleur_place = _SelecteurCouleur(PRESETS_PLACES)
         self._couleur_place.preset_choisi.connect(self._appliquer_places)
-        c.addWidget(self._couleur_place)
-        c.addWidget(_bouton("Appliquer aux places cochées",
+        g.addWidget(self._couleur_place)
+        g.addWidget(_bouton("Appliquer aux places cochées",
                             self._appliquer_places, "#239b56"))
-        c.addWidget(_note("Le fond d'un bouton Pn = dernière couleur envoyée "
+        g.addWidget(_note("Le fond d'un bouton Pn = dernière couleur envoyée "
                           "à cette place."))
+        c.addWidget(self._groupe_places)
 
-        # --- Éclairage (DEL impaires 1 à 15) ---
+        # --- Éclairage (DEL impaires) ---
         c.addSpacing(10)
-        c.addWidget(_titre_section(
-            f"Éclairage (DEL impaires 1 à 15, dessous de la plaque, "
-            f"niveau {NIVEAU_BORNE})"))
+        self._titre_eclairage = _titre_section("")
+        c.addWidget(self._titre_eclairage)
         self._couleur_eclairage = _SelecteurCouleur(PRESETS_ECLAIRAGE,
                                                     (255, 255, 255))
         self._couleur_eclairage.preset_choisi.connect(self._appliquer_eclairage)
         c.addWidget(self._couleur_eclairage)
         c.addWidget(_bouton("Appliquer à l'éclairage",
                             self._appliquer_eclairage, "#239b56"))
-        c.addWidget(_note("Les 8 DEL impaires forment un seul groupe : le "
-                          "protocole (ECLAIRAGE_CMD) donne une seule couleur "
-                          "pour tout le niveau."))
+        self._note_carte = _note("")
+        c.addWidget(self._note_carte)
 
         c.addSpacing(10)
-        c.addWidget(_bouton("Tout éteindre (15 DEL)", self._tout_eteindre,
-                            "#c0392b"))
+        self._bouton_eteindre = _bouton("", self._tout_eteindre, "#c0392b")
+        c.addWidget(self._bouton_eteindre)
         c.addStretch(1)
+
+        self._choisir_carte(CARTE_INITIALE)
         return page
 
     def _construire_lumiere(self) -> QWidget:
@@ -949,26 +983,60 @@ class PageCan(QWidget):
         self._envoyer(SYNCHRO_CMD, [0x01])      # 0x01 = capteurs
 
     # --- DEL -----------------------------------------------------------------
+    def _choisir_carte(self, nom: str) -> None:
+        """Adapte l'onglet DEL à la carte : places, niveau, accusés, textes."""
+        self._carte = nom
+        carte = CARTES[nom]
+        places = carte["places"]
+        self._boutons_carte[nom].setChecked(True)
+
+        for n, b in self._boutons_place.items():
+            b.setVisible(n in places)
+            b.setChecked(False)
+        if len(places):
+            self._boutons_place[places[0]].setChecked(True)
+            self._titre_places.setText(
+                f"Places {places[0]} à {places[-1]} (DEL paires 2 à 14, "
+                f"dessus de la plaque)")
+        self._groupe_places.setVisible(len(places) > 0)
+
+        self._titre_eclairage.setText(
+            f"Éclairage (DEL impaires 1 à 15, dessous de la plaque, "
+            f"niveau {carte['niveau']})")
+        if len(places):
+            self._note_carte.setText(
+                "Les 8 DEL impaires forment un seul groupe : le protocole "
+                "(ECLAIRAGE_CMD) donne une seule couleur par niveau.")
+            self._bouton_eteindre.setText("Tout éteindre (15 DEL)")
+        else:
+            self._note_carte.setText(
+                "Le Haut n'a aucune place. Seul son éclairage (niveau 2) est "
+                "commandable; les DEL paires font un arc-en-ciel de "
+                "décoration qui ne se commande pas par CAN.")
+            self._bouton_eteindre.setText("Éteindre l'éclairage")
+
     def _styler_place(self, n: int) -> None:
         b = self._boutons_place[n]
         b.setStyleSheet(_style_place(self._couleurs_places[n], b.isChecked()))
 
     def _cocher_places(self, coche: bool) -> None:
-        for b in self._boutons_place.values():
-            b.setChecked(coche)
+        for n in CARTES[self._carte]["places"]:
+            self._boutons_place[n].setChecked(coche)
 
     def _elements_place(self, n: int, rvb: tuple, mode: int) -> dict:
         return {"id": DEL_PLACE_CMD, "suite": [n, *rvb, mode],
-                "attendus": ACCUSE_DEL_BORNE}
+                "attendus": CARTES[self._carte]["accuse_del"]}
 
     def _elements_eclairage(self, rvb: tuple) -> dict:
-        return {"id": ECLAIRAGE_CMD, "suite": [NIVEAU_BORNE, *rvb],
-                "attendus": ACCUSE_ECLAIRAGE_BORNE}
+        carte = CARTES[self._carte]
+        return {"id": ECLAIRAGE_CMD, "suite": [carte["niveau"], *rvb],
+                "attendus": carte["accuse_eclairage"]}
 
     def _appliquer_places(self) -> None:
-        cochees = [n for n, b in self._boutons_place.items() if b.isChecked()]
+        cochees = [n for n in CARTES[self._carte]["places"]
+                   if self._boutons_place[n].isChecked()]
         if not cochees:
-            self._reponse.setText("Coche au moins une place (P1 à P7).")
+            self._reponse.setText("Coche au moins une place.")
             return
         rvb = self._couleur_place.rvb()
         mode = 1 if self._case_clignote.isChecked() else 0
@@ -976,23 +1044,24 @@ class PageCan(QWidget):
             self._couleurs_places[n] = rvb
             self._styler_place(n)
         noms = ", ".join(f"P{n}" for n in cochees)
-        self._lancer(f"DEL {noms}",
+        self._lancer(f"DEL {self._carte} {noms}",
                      [self._elements_place(n, rvb, mode) for n in cochees])
 
     def _appliquer_eclairage(self) -> None:
         rvb = self._couleur_eclairage.rvb()
-        self._lancer(f"Éclairage niveau {NIVEAU_BORNE}",
+        niveau = CARTES[self._carte]["niveau"]
+        self._lancer(f"Éclairage {self._carte} (niveau {niveau})",
                      [self._elements_eclairage(rvb)])
 
     def _tout_eteindre(self) -> None:
         eteint = (0, 0, 0)
         elements = []
-        for n in PLACES_BORNE:
+        for n in CARTES[self._carte]["places"]:
             self._couleurs_places[n] = eteint
             self._styler_place(n)
             elements.append(self._elements_place(n, eteint, 0))
         elements.append(self._elements_eclairage(eteint))
-        self._lancer("Tout éteindre", elements)
+        self._lancer(f"Tout éteindre {self._carte}", elements)
 
     # --- Billet --------------------------------------------------------------
     def _maj_pave(self) -> None:
