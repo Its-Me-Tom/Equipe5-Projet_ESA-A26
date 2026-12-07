@@ -86,10 +86,17 @@ CARTE_INITIALE = "BORNE"
 
 # --- Capteur de luminosité (T01) ---------------------------------------------
 ADC_MAX = 4095                   # ADC 12 bits (T01_SEUIL_VARIATION « sur 4096 »)
-ADC_VREF = 3.3                   # tension de référence, pour l'affichage en volts
-# Ordre des octets de LUMINOSITE_ETAT : "big" = octet de poids fort d'abord.
-# Si la valeur affichée est fausse, mettre "little".
-ORDRE_OCTETS_LUMINOSITE = "big"
+ADC_VREF = 3.0                   # tension de référence de l'ADC
+CAPTEUR_VMAX = 5.0               # tension maximale du capteur (alimenté en 5 V)
+DIVISEUR = 2.0                   # diviseur de tension (environ ÷ 2) avant l'ADC
+# Tension maximale vue par l'ADC : 5 V / 2 = 2,5 V, donc pas 3 V.
+ADC_V_ENTREE_MAX = CAPTEUR_VMAX / DIVISEUR
+# Valeur ADC théorique à pleine échelle du capteur (≈ 3413 sur 4095) :
+# c'est le 100 % de la barre, de la courbe et du pourcentage affichés.
+ADC_ECHELLE = round(ADC_V_ENTREE_MAX / ADC_VREF * ADC_MAX)
+# Ordre des octets de LUMINOSITE_ETAT (confirmé) : le premier octet est le
+# poids faible, le second le poids fort.
+ORDRE_OCTETS_LUMINOSITE = "little"
 
 # --- Délais ------------------------------------------------------------------
 DELAI_REPONSE_MS = 500
@@ -161,21 +168,19 @@ def _defilable(widget: QWidget) -> QScrollArea:
     return zone
 
 
-def lire_adc(d: bytes):
-    """Valeur ADC d'une trame LUMINOSITE_ETAT.
+def lire_adc(d: bytes) -> int:
+    """Valeur ADC (0 à 4095) d'une trame LUMINOSITE_ETAT."""
+    return int.from_bytes(d, ORDRE_OCTETS_LUMINOSITE)
 
-    Retourne (valeur, autre) : `autre` est la lecture avec les octets inversés
-    quand elle est aussi plausible (0 à 4095), sinon None.
-    """
-    grand = int.from_bytes(d, "big")
-    petit = int.from_bytes(d, "little")
-    prefere, autre = (grand, petit) if ORDRE_OCTETS_LUMINOSITE == "big" \
-        else (petit, grand)
-    if prefere > ADC_MAX >= autre:
-        return autre, None              # seule l'autre lecture est possible
-    if prefere != autre and prefere <= ADC_MAX and autre <= ADC_MAX:
-        return prefere, autre
-    return prefere, None
+
+def volts_entree_adc(valeur: int) -> float:
+    """Tension sur la broche de l'ADC (après le diviseur)."""
+    return valeur / ADC_MAX * ADC_VREF
+
+
+def volts_capteur(valeur: int) -> float:
+    """Tension de sortie du capteur, avant le diviseur (échelle 0 à 5 V)."""
+    return volts_entree_adc(valeur) * DIVISEUR
 
 
 def decoder(can_id: int, d: bytes) -> str:
@@ -195,11 +200,8 @@ def decoder(can_id: int, d: bytes) -> str:
             return f"séq {d[0]}, résultat {d[1]}, erreur {d[2]}"
         return f"séq {d[0]}, octets {d[1:].hex(' ').upper() or '-'}"
     elif can_id == LUMINOSITE_ETAT and len(d) == 2:
-        valeur, autre = lire_adc(d)
-        texte = f"ADC {valeur}"
-        if autre is not None:
-            texte += f" (ou {autre} si octets inversés)"
-        return texte
+        valeur = lire_adc(d)
+        return f"ADC {valeur} ≈ {volts_capteur(valeur):.2f} V capteur"
     return ""
 
 
@@ -420,7 +422,7 @@ class _Courbe(QWidget):
         precedent = None
         for i, valeur in enumerate(self._points):
             x = x0 + i * pas
-            y = (self.height() - 3) * (1 - min(valeur, ADC_MAX) / ADC_MAX) + 1
+            y = (self.height() - 3) * (1 - min(valeur, ADC_ECHELLE) / ADC_ECHELLE) + 1
             if precedent is not None:
                 p.drawLine(int(precedent[0]), int(precedent[1]), int(x), int(y))
             precedent = (x, y)
@@ -673,7 +675,7 @@ class PageCan(QWidget):
         c.addWidget(self._adc_valeur)
 
         self._adc_barre = QProgressBar()
-        self._adc_barre.setRange(0, ADC_MAX)
+        self._adc_barre.setRange(0, ADC_ECHELLE)
         self._adc_barre.setTextVisible(False)
         self._adc_barre.setFixedHeight(26)
         self._adc_barre.setStyleSheet(
@@ -837,7 +839,7 @@ class PageCan(QWidget):
     # Luminosité
     # =========================================================================
     def _maj_adc(self, d: bytes) -> None:
-        valeur, autre = lire_adc(d)
+        valeur = lire_adc(d)
         a = self._adc
         a["derniere"], a["instant"] = valeur, time.monotonic()
         a["min"] = valeur if a["min"] is None else min(a["min"], valeur)
@@ -845,16 +847,19 @@ class PageCan(QWidget):
         a["nb"] += 1
 
         self._adc_valeur.setText(f"{valeur}")
-        self._adc_barre.setValue(min(valeur, ADC_MAX))
+        self._adc_barre.setValue(min(valeur, ADC_ECHELLE))
         self._adc_courbe.ajouter(valeur)
 
-        texte = (f"{valeur / ADC_MAX * 100:.1f} % de l'échelle   "
-                 f"≈ {valeur / ADC_MAX * ADC_VREF:.2f} V\n"
+        texte = (f"Capteur ≈ {volts_capteur(valeur):.2f} V sur "
+                 f"{CAPTEUR_VMAX:.0f} V "
+                 f"({valeur / ADC_ECHELLE * 100:.1f} % de l'échelle)\n"
+                 f"Broche ADC : {volts_entree_adc(valeur):.2f} V "
+                 f"(max {ADC_V_ENTREE_MAX:.1f} V ≈ ADC {ADC_ECHELLE}, "
+                 f"réf. {ADC_VREF:.1f} V)\n"
                  f"min {a['min']}   max {a['max']}   trames : {a['nb']}   "
                  f"octets : {d.hex(' ').upper()}")
-        if autre is not None:
-            texte += (f"\nOrdre des octets incertain : {autre} si inversés "
-                      "(voir ORDRE_OCTETS_LUMINOSITE)")
+        if valeur > ADC_ECHELLE:
+            texte += "\nAu-dessus de l'échelle théorique : diviseur ou réf. à vérifier"
         self._adc_detail.setText(texte)
 
     def _rafraichir_age_adc(self) -> None:

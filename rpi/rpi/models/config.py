@@ -163,11 +163,11 @@ SEQUENCE_RETRAIT = [
 # ----------------------------------------------------------------------
 # État logique -> (rouge, vert, bleu, mode). Mode 0 = fixe, 1 = clignotant 1 Hz
 COULEURS_DEL = {
-    "LIBRE": (0, 255, 0, 0),           # vert
-    "RESERVE": (0, 0, 255, 0),         # bleu
-    "OCCUPE": (255, 0, 0, 0),          # rouge
-    "MAINTENANCE": (255, 165, 0, 0),   # orange
-    "DEFAUT": (255, 255, 0, 1),        # jaune clignotant
+    "LIBRE": (0, 128, 0, 0),           # vert
+    "RESERVE": (0, 0, 128, 0),         # bleu
+    "OCCUPE": (128, 0, 0, 0),          # rouge
+    "MAINTENANCE": (128, 83, 0, 0),   # orange
+    "DEFAUT": (128, 128, 0, 1),        # jaune clignotant
 }
 
 # Intensité du blanc envoyée au démarrage, par niveau (0 = éteint, 255 = max)
