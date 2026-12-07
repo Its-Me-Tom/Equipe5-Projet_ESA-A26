@@ -16,7 +16,7 @@ from pathlib import Path
 # Chaque interface se règle séparément. Exemple pour essayer seulement le
 # vrai lecteur RFID : SIMULER_RFID = False et les deux autres à True.
 SIMULER_RFID = True     # False = vrai lecteur ID-12LA sur l'UART
-SIMULER_CAN = True      # False = vrai bus can0 (HAT MCP2515)
+SIMULER_CAN = False     # False = vrai bus can0 (HAT MCP2515)
 SIMULER_MQTT = True     # False = vrai broker Mosquitto
 
 

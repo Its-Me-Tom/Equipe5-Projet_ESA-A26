@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import QApplication
 from models.main_interface import InterfacePrincipale
 from models.page_parking import PageParking
 from models.pages_annexes import PageMoteur, PageRetrait, creer_page_test
+from models.service_can import ServiceCan
 
 
 def main():
@@ -38,13 +39,21 @@ def main():
     interface.enregistrer_page("moteur", page_moteur)    
     interface.enregistrer_page("test", creer_page_test(interface, page_parking))
 
+    # CAN actif du démarrage à la fermeture de l'application
+    service_can = ServiceCan()
+    service_can.etat_change.connect(interface.page_accueil.definir_can_disponible)
+    service_can.trame_recue.connect(interface.traiter_trame_can)  # luminosité
+    app.aboutToQuit.connect(service_can.arreter)
+    service_can.demarrer()
+
     # Points d'intégration futurs :
     #   page_parking.definir_etats({1: OCCUPE, 2: RESERVE, ...})   (voir page_parking.py)
     #   interface.enregistrer_page("paiement", PageT04(...))
     #   interface.definir_transaction_active(True / False)
     #   interface.definir_luminosite_auto(True)
     #   interface.signaler_lumiere_ambiante(capteur.lire_lux())
-    #   interface.page_accueil.definir_can_disponible(True / False)
+    #   service_can.trame_recue.connect(fonction)      # fonction(can_id, data)
+    #   service_can.envoyer(can_id, [octets])
 
     if args.plein_ecran:
         interface.showFullScreen()
