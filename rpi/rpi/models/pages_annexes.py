@@ -176,26 +176,28 @@ def creer_page_test(interface, page_parking) -> QWidget:
     page.a_l_affichage = rafraichir
     rafraichir()
 
-    # --- Colonne droite : curseur de luminosité ---
-    valeur = QLabel("100 %")
-    valeur.setStyleSheet("font-size: 34px; font-weight: bold;")
-    valeur.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
+    # --- Luminosité : rangée mince en bas du centre (plus de colonne à droite,
+    #     donc la grille garde toute la largeur et toute la hauteur) ---
     icone = QLabel("☀")
-    icone.setStyleSheet("font-size: 44px;")
-    icone.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    icone.setStyleSheet("font-size: 30px;")
+    icone.setFixedWidth(40)
 
-    curseur = QSlider(Qt.Orientation.Vertical)
+    valeur = QLabel("100 %")
+    valeur.setStyleSheet("font-size: 24px; font-weight: bold;")
+    valeur.setFixedWidth(90)
+    valeur.setAlignment(Qt.AlignmentFlag.AlignRight
+                        | Qt.AlignmentFlag.AlignVCenter)
+
+    curseur = QSlider(Qt.Orientation.Horizontal)
     curseur.setRange(LUMINOSITE_MIN, 100)
     curseur.setValue(interface.luminosite)
-    curseur.setMinimumHeight(300)
-    curseur.setFixedWidth(90)
+    curseur.setFixedHeight(44)
     curseur.setStyleSheet("""
-        QSlider::groove:vertical { width: 24px; background: #8fa6c4;
-                                   border-radius: 12px; }
-        QSlider::handle:vertical { background: #2f80ed; height: 70px;
-                                   margin: 0 -23px; border-radius: 18px; }
-        QSlider::handle:vertical:pressed { background: #1c5fc0; }
+        QSlider::groove:horizontal { height: 16px; background: #8fa6c4;
+                                     border-radius: 8px; }
+        QSlider::handle:horizontal { background: #2f80ed; width: 50px;
+                                     margin: -14px 0; border-radius: 16px; }
+        QSlider::handle:horizontal:pressed { background: #1c5fc0; }
     """)
 
     def changer_luminosite(v: int):
@@ -205,11 +207,11 @@ def creer_page_test(interface, page_parking) -> QWidget:
     curseur.valueChanged.connect(changer_luminosite)
     changer_luminosite(curseur.value())
 
-    droite = QVBoxLayout()
-    droite.addWidget(icone)
-    droite.addWidget(curseur, 1, Qt.AlignmentFlag.AlignHCenter)
-    droite.addWidget(valeur)
-    racine.addLayout(droite)
+    rangee_lum = QHBoxLayout()
+    rangee_lum.addWidget(icone)
+    rangee_lum.addWidget(curseur, 1)
+    rangee_lum.addWidget(valeur)
+    centre.addLayout(rangee_lum)
 
     return page
 
