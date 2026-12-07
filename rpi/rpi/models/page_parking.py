@@ -140,15 +140,12 @@ class PageParking(QWidget):
         # --- Boutons du bas ---
         accueil = QPushButton("⌂ Accueil", objectName="petit")
         retrait = QPushButton("Retirer ma voiture", objectName="gros")
-        test = QPushButton("Page de test", objectName="gros")
         accueil.clicked.connect(lambda: self.navigation_demandee.emit("accueil"))
         retrait.clicked.connect(lambda: self.navigation_demandee.emit("retrait"))
-        test.clicked.connect(lambda: self.navigation_demandee.emit("test"))
         bas = QHBoxLayout()
         bas.setSpacing(12)
         bas.addWidget(accueil)
         bas.addWidget(retrait, 1)
-        bas.addWidget(test, 1)
 
         racine = QVBoxLayout(self)
         racine.setContentsMargins(20, 12, 20, 16)
