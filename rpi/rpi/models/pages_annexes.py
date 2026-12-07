@@ -4,6 +4,7 @@ from PyQt6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QPushButton,
                              QSlider, QVBoxLayout, QWidget)
 
 from .main_interface import LUMINOSITE_MIN
+from .page_can_test import creer_bouton_page_can
 from .page_parking import (COULEURS, LIBELLES, LIBRE, MAINTENANCE, OCCUPE,
                            RESERVE, BoutonTexteAjuste)
 
@@ -168,6 +169,7 @@ def creer_page_test(interface, page_parking) -> QWidget:
     rangee_bas = QHBoxLayout()
     rangee_bas.addWidget(bouton_libre, 1)
     rangee_bas.addWidget(bouton_moteur, 1)
+    rangee_bas.addWidget(creer_bouton_page_can(interface), 1)
     centre.addLayout(rangee_bas)
     racine.addLayout(centre, 1)
 
