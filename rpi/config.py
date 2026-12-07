@@ -123,9 +123,9 @@ for _niveau in (1, 2):
             "indice_ir": _numero - 1,
         }
 
-# Position de repos de l'ascenseur : étage 1, rotation à 0 (= la sortie).
-# Recommandation du responsable des moteurs : on part de là et on y revient.
-NIVEAU_DEPART = 1      # niveau de repos de l'ascenseur
+# Position initiale de l'ascenseur : rez-de-chaussée (niveau 0), orientation 0.
+# Énoncé ESA v1.3, étapes 11 et 18 : l'ascenseur y retourne après chaque opération.
+NIVEAU_DEPART = 0      # position initiale de l'ascenseur
 NIVEAU_SORTIE = 1      # niveau de la rampe de sortie
 ANGLE_SORTIE = 0       # orientation de la rampe de sortie
 
@@ -155,9 +155,8 @@ SEQUENCE_RETRAIT = [
     "ATTENDRE_ARRIVEE_SORTIE",    # IR devant la barrière : présent
     "ATTENDRE_DEPART",            # IR devant la barrière : absent (retrait manuel)
     "CLORE_TRANSACTION",          # T04 clôture, la place redevient libre
-    # Fin : l'ascenseur est déjà au repos (étage 1, rotation 0, bras rentré),
-    # aucun mouvement de plus. Pour une autre position de repos, ajouter ici
-    # "ELEVATION_VERS_DEPART" et changer NIVEAU_DEPART.
+    # Retour à la position initiale (énoncé, étape 18)
+    "ELEVATION_VERS_DEPART",
 ]
 
 

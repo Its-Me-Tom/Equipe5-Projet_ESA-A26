@@ -722,8 +722,7 @@ verifier("Transaction TERMINEE", transaction["etat"], "TERMINEE")
 verifier("Heure de clôture notée", transaction["fin"] is not None, True)
 verifier("Place redevenue LIBRE", service.stationnement.etats_places["E1.3"], "LIBRE")
 verifier("Zone de sortie libre", service.stationnement.presence_rampe, False)
-verifier("Dernière commande : bras rentré sur la rampe (ascenseur au repos : étage 1, rotation 0)",
-         commandes_moteur(service)[-1], ("BRAS", 2, 0))
+verifier("Dernière commande : retour au niveau 0", commandes_moteur(service)[-1], ("ELEVATION", 1, 0))
 verifier("Ascenseur libéré", service.stationnement.mecanique_occupee, False)
 
 etape("4. T07 : la DEL de la place revient au vert d'elle-même")
