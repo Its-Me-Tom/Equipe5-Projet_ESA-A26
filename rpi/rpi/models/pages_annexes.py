@@ -1,7 +1,8 @@
 """Pages annexes : retrait de voiture et page de test."""
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel,
-                             QPushButton, QSlider, QVBoxLayout, QWidget)
+                             QPushButton, QSlider, QStackedWidget,
+                             QVBoxLayout, QWidget)
 
 from .main_interface import LUMINOSITE_MIN
 from .page_can_test import creer_bouton_page_can
@@ -191,12 +192,27 @@ class PageRetrait(QWidget):
                           padding: 16px 50px; }
             QPushButton:pressed { background: #22313f; }""")
         self._autre.clicked.connect(self._rouvrir)
-        self._autre.hide()
 
         self._clavier = _ClavierEcran()
         self._clavier.caractere.connect(self._ajouter)
         self._clavier.effacer.connect(self._effacer)
         self._clavier.vider.connect(self._vider)
+
+        # La boite de texte garde sa place même cachée : rien ne remonte.
+        politique = self._affichage.sizePolicy()
+        politique.setRetainSizeWhenHidden(True)
+        self._affichage.setSizePolicy(politique)
+
+        # Le clavier et le bouton « Saisir un autre code » partagent la même
+        # zone, de taille fixe : passer de l'un à l'autre ne décale rien.
+        page_autre = QWidget()
+        boite = QVBoxLayout(page_autre)
+        boite.setContentsMargins(0, 0, 0, 0)
+        boite.addWidget(self._autre, 0, Qt.AlignmentFlag.AlignHCenter)
+        boite.addStretch(1)
+        self._zone = QStackedWidget()
+        self._zone.addWidget(self._clavier)
+        self._zone.addWidget(page_autre)
 
         centre = QVBoxLayout()
         centre.addWidget(self._affichage)
@@ -204,9 +220,8 @@ class PageRetrait(QWidget):
         centre.addWidget(titre)
         centre.addWidget(aide)
         centre.addWidget(self._message)
-        centre.addWidget(self._autre, 0, Qt.AlignmentFlag.AlignHCenter)
         centre.addStretch(1)
-        centre.addWidget(self._clavier)
+        centre.addWidget(self._zone)
         racine.addLayout(centre, 1)
 
         self._afficher()
@@ -272,9 +287,8 @@ class PageRetrait(QWidget):
         self._texte = ""
         self._afficher()
         self._affichage.hide()
-        self._clavier.hide()
         self._message.setText(f"Code reçu : {code}")
-        self._autre.show()
+        self._zone.setCurrentIndex(1)       # bouton « Saisir un autre code »
         self.retrait_demande.emit(code)
         self._executer_retrait(code)
 
@@ -289,9 +303,8 @@ class PageRetrait(QWidget):
         self._afficher()
         self._affichage.show()
         self._clavier.reinitialiser()
-        self._clavier.show()
+        self._zone.setCurrentWidget(self._clavier)
         self._message.setText("")
-        self._autre.hide()
         self.setFocus()                  # pour le clavier physique
 
     def showEvent(self, event):
