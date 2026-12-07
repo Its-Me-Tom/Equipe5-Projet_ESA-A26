@@ -25,8 +25,8 @@ import time
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 import config
-from hardware import protocole_can as proto
-from hardware.can_manager import CanManager
+from hardware.tom import protocole_can as proto
+from hardware.tom.can_manager import CanManager
 from horloge import Horloge
 from models.t07_gestion_eclairage import GestionEclairage
 from simulation.faux_stm32 import FauxStm32

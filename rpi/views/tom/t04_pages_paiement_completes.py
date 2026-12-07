@@ -3,14 +3,14 @@ l'écran tactile (1024 × 600).
 
 PAS ENCORE UTILISÉE par main.py. Pour l'essayer seule :
 
-    python -m views.t04_pages_paiement_completes
+    python -m views.tom.t04_pages_paiement_completes
 
 Pour l'utiliser à la place de la version simple, changer UNE ligne dans
-views/main_window.py :
+views/tom/main_window.py :
 
-    from views.t04_pages_paiement import PagePaiement, PageTarification
+    from views.tom.t04_pages_paiement import PagePaiement, PageTarification
     devient
-    from views.t04_pages_paiement_completes import PagePaiement, PageTarification
+    from views.tom.t04_pages_paiement_completes import PagePaiement, PageTarification
 
 Les classes ont les mêmes noms, signaux et méthodes que la version simple.
 En plus : gros boutons tactiles, décompte coloré, et PageSaisieBillet, un
@@ -32,7 +32,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from views.formatage import formater_argent, formater_transaction
+from views.tom.formatage import formater_argent, formater_transaction
 
 # Styles communs aux trois pages
 STYLE_TITRE = "font-size: 30px; font-weight: bold;"

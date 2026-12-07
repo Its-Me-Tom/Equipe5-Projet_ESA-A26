@@ -8,7 +8,8 @@ Pour brancher, décommenter ces lignes. main.py ne l'utilise pas encore.
 
 Pages de mes tâches à ajouter à son écran :
 
-    "t12_numero"        numéro de transaction (après « Récupérer ma voiture »)
+    "t12_numero"        numéro de transaction (de secours : la PageRetrait de
+                        David a maintenant sa propre saisie du code)
     "t04_tarification"  coût affiché avant la confirmation
     "t04_paiement"      montant figé, délai et résultat du paiement RFID
     "t12_suivi"         retrait en cours, refus ou fin
@@ -19,7 +20,7 @@ Et il donne à l'écran les données qu'il attend :
     - transaction en cours ou non   -> interface.definir_transaction_active()
 
 Utilisation prévue, à l'intégration (après la création des pages de David,
-comme dans main_ecran.py) :
+dans main.py) :
 
     # controleur = ControleurEcran(interface, page_parking, page_retrait)
     # app.aboutToQuit.connect(controleur.shutdown)
@@ -34,9 +35,9 @@ from controllers.service_worker import ServiceWorker
 from models import stationnement
 from models import t12_gestion_retrait as etats
 # Code de David : seulement lu (constantes des états de PageParking)
-from views.page_parking import LIBRE, MAINTENANCE, OCCUPE, RESERVE
-from views.t04_pages_paiement_completes import PagePaiement, PageTarification
-from views.t12_pages_retrait import PageNumeroTransaction, PageSuiviRetrait
+from views.david.page_parking import LIBRE, MAINTENANCE, OCCUPE, RESERVE
+from views.tom.t04_pages_paiement_completes import PagePaiement, PageTarification
+from views.tom.t12_pages_retrait import PageNumeroTransaction, PageSuiviRetrait
 
 # État logique d'une place -> état de PageParking. L'écran n'a pas d'état
 # « défaut » : la place est montrée en maintenance (non disponible).
@@ -81,8 +82,8 @@ class ControleurEcran:
         self._minuterie_accueil.setSingleShot(True)
         self._minuterie_accueil.timeout.connect(self._retour_accueil)
 
-        # « Récupérer ma voiture » (PageRetrait) ouvre la saisie du numéro
-        # ÉCRAN DAVID : page_retrait.retrait_demande.connect(self._ouvrir_saisie)
+        # PageRetrait de David émet le code à 6 chiffres saisi (texte)
+        # ÉCRAN DAVID : page_retrait.retrait_demande.connect(lambda code: self.demander_retrait(int(code)))
 
         try:
             self.service = ServiceRPi()

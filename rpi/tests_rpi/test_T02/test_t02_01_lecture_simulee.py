@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 
 import config
 from format_carte import brut_vers_carte, brut_vers_decimal, carte_vers_texte, decrire_carte
-from hardware.t02_lecteur_rfid import calculer_checksum, construire_trame, decoder_trame, decoder_trame_brut, LecteurRFID
+from hardware.tom.t02_lecteur_rfid import calculer_checksum, construire_trame, decoder_trame, decoder_trame_brut, LecteurRFID
 from horloge import Horloge
 
 

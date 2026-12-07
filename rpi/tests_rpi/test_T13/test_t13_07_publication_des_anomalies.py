@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 import config
 from controllers.service_rpi import ServiceRPi
 from format_carte import carte_vers_texte, decrire_carte
-from hardware import protocole_can as proto
+from hardware.tom import protocole_can as proto
 from horloge import Horloge
 from models import t12_gestion_retrait as etats
 from network.mqtt_topics import MqttTopics

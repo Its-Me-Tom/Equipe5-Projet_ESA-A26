@@ -25,7 +25,7 @@ from PyQt6.QtWidgets import (
 )
 
 import config
-from views.t04_pages_paiement import PagePaiement, PageTarification
+from views.tom.t04_pages_paiement import PagePaiement, PageTarification
 
 
 class MainWindow(QMainWindow):

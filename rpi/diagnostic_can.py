@@ -11,8 +11,8 @@ Exécution (sur le Raspberry Pi) : python diagnostic_can.py
 import sys
 import time
 
-from hardware import protocole_can as proto
-from hardware.can_manager import CanManager
+from hardware.tom import protocole_can as proto
+from hardware.tom.can_manager import CanManager
 
 can = CanManager(simulate=False)
 

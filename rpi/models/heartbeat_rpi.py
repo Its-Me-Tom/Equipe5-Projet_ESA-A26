@@ -5,7 +5,7 @@ config.HEARTBEAT_ACTIF à False.
 """
 
 import config
-from hardware import protocole_can as proto
+from hardware.tom import protocole_can as proto
 from models import stationnement as etats
 
 

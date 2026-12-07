@@ -17,13 +17,14 @@ COULEURS = {True: "#2ecc71", False: "#e72e1a", None: "#7f8c8d"}  # OK / KO / ?
 STYLE = """
 #accueil   { background: #0f1b2d; }
 QLabel     { color: #e8eef7; }
-#titre     { font-size: 80px; font-weight: bold; }
+#titre     { font-size: 72px; font-weight: bold; }
 #sous      { font-size: 34px; color: #8fa6c4; }
-#bienvenue { font-size: 46px; }
+#bienvenue { font-size: 40px; }
 #heure     { font-size: 52px; font-weight: bold; }
 #date      { font-size: 24px; color: #8fa6c4; }
 #commencer { background: #2f80ed; color: white; font-size: 48px;
-             font-weight: bold; border-radius: 28px; padding: 34px 110px; }
+             font-weight: bold; border-radius: 28px; padding: 0px 100px;
+             min-height: 104px; }
 #commencer:pressed { background: #1c5fc0; }
 #barre     { background: #0a1322; }
 #barre QLabel { font-size: 24px; color: #c4d2e6; }
@@ -78,7 +79,7 @@ class PageAccueil(QWidget):
         for w in (titre, sous, bienvenue, self._bouton):
             centre.addWidget(w, 0, Qt.AlignmentFlag.AlignHCenter)
         centre.addStretch(3)
-        centre.insertSpacing(3, 30)  # air avant « Bienvenue »
+        centre.insertSpacing(3, 16)  # air avant « Bienvenue »
 
         # --- Barre d'état (bas) : radar, CAN, luminosité ---
         self._voyant_radar, self._voyant_can = _Voyant(), _Voyant()

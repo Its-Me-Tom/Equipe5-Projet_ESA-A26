@@ -27,7 +27,7 @@ Tout est non bloquant : mettre_a_jour() est appelée à chaque tour.
 """
 
 import config
-from hardware import protocole_can as proto
+from hardware.tom import protocole_can as proto
 from horloge import Horloge
 from models.erreurs import ParametreInvalide
 

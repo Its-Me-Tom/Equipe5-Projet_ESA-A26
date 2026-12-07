@@ -35,7 +35,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 
 import config
 from format_carte import carte_vers_texte, decrire_carte
-from hardware.t02_lecteur_rfid import LecteurRFID
+from hardware.tom.t02_lecteur_rfid import LecteurRFID
 from horloge import Horloge
 from models.erreurs import CarteInconnue, OperationRepetee, SoldeInsuffisant
 from models.t04_gestion_transactions import GestionTransactions

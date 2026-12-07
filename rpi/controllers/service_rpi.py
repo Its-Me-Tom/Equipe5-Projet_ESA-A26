@@ -16,9 +16,9 @@ import queue
 
 import config
 from format_carte import carte_vers_texte, decrire_carte, texte_vers_carte
-from hardware import protocole_can as proto
-from hardware.can_manager import CanManager
-from hardware.t02_lecteur_rfid import LecteurRFID
+from hardware.tom import protocole_can as proto
+from hardware.tom.can_manager import CanManager
+from hardware.tom.t02_lecteur_rfid import LecteurRFID
 from horloge import Horloge
 from models import t12_gestion_retrait as etats_retrait
 from models.erreurs import ErreurFichier

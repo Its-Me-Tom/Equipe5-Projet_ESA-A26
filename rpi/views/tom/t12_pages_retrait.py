@@ -11,7 +11,7 @@ GestionRetrait par controllers/controleur_ecran.py.
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
-from views.t04_pages_paiement_completes import (
+from views.tom.t04_pages_paiement_completes import (
     STYLE_BOUTON_ANNULER,
     STYLE_BOUTON_PRINCIPAL,
     STYLE_TEXTE,

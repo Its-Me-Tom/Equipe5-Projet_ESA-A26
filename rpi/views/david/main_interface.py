@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import QApplication, QMainWindow, QStackedWidget, QWidget
 from .page_accueil import PageAccueil
 
 try:
-    from hardware import c4001_presence_i2c as radar
+    from hardware.david import c4001_presence_i2c as radar
 except Exception as e:
     logging.getLogger("t01").error("Radar non chargé : %r", e)
     radar = None
