@@ -155,7 +155,25 @@
 #define T07_NB_PLACES             7U     /* places par plaque */
 
 /* ========================================================================= */
-/* Autres tâches : ajouter ici leur section (T01, T05, T06, T08, T09, T10)   */
+/* T08 à T10 — élévation, rotation et bras            Responsable : Sam      */
+/* ========================================================================= */
+/* Code de la branche sam, dans Core/Taches/T08_T10_Mecanique.
+ * Broches (dans les modules de Sam) :
+ *   élévation : PD12 STEP, PD13 DIR       (Moteur_Step.h)
+ *   rotation  : PC4 STEP,  PB0 DIR        (Moteur_Step.h)
+ *   bras      : PD14 DIR,  PD15 ENABLE    (Drive_DC.c)
+ *   ClickBoard des détecteurs d'étage : I2C3, PA8 SCL / PC9 SDA (mikroBUS 1) */
+#if CARTE == CARTE_HAUT
+  #define T08_T10_ACTIF           1
+#else
+  #define T08_T10_ACTIF           0
+#endif
+
+#define T08_T10_TEST_BOUTON       0      /* 1 = essai de Sam sans CAN : le bouton
+                                          * bleu déploie / retracte le bras */
+
+/* ========================================================================= */
+/* Autres tâches : ajouter ici leur section (T01, T05, T06)                  */
 /* ========================================================================= */
 
 #endif /* INC_CARTE_CONFIG_H_ */
