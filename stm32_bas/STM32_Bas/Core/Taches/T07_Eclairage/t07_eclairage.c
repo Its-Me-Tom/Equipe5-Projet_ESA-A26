@@ -116,6 +116,10 @@ static uint32_t dernier_pas_disco_ms = 0;
 static uint8_t rpi_etait_present = 0;
 #endif
 
+/* 1 = arrêt prioritaire en cours : les DEL de places clignotent en jaune.
+ * Les consignes de places[] ne sont pas effacées. */
+static uint8_t arret_actif = 0;
+
 /* ========================================================================= */
 /* Fonctions internes                                                        */
 /* ========================================================================= */
@@ -161,6 +165,11 @@ static APA102_Couleur RoueCouleurs(uint8_t position)
 
 static uint8_t UnePlaceClignote(void)
 {
+    if (arret_actif)
+    {
+        return 1;
+    }
+
     for (uint32_t i = 0; i < T07_NB_PLACES; i++)
     {
         if (places[i].mode == DEL_MODE_CLIGNOTANT)
@@ -191,6 +200,19 @@ static void ConstruireBarre(void)
     for (uint32_t i = 0; i < T07_NB_PLACES; i++)
     {
         uint8_t indice = (uint8_t)(del_des_places[i] - 1U);
+
+        /* Arrêt prioritaire : jaune clignotant, sur toutes les cartes */
+        if (arret_actif)
+        {
+            if (!phase_eteinte)
+            {
+                APA102_DefinirCouleur(&barre, indice,
+                                      couleurs_etats[T07_ETAT_DEFAUT][0],
+                                      couleurs_etats[T07_ETAT_DEFAUT][1],
+                                      couleurs_etats[T07_ETAT_DEFAUT][2]);
+            }
+            continue;
+        }
 
 #if T07_A_DES_PLACES
         if (places[i].mode == DEL_MODE_CLIGNOTANT && phase_eteinte)
@@ -476,6 +498,29 @@ void LED_AppliquerEtatSur(void)
     }
 }
 
+void T07_SignalerArret(void)
+{
+    if (!arret_actif)
+    {
+        arret_actif = 1;
+        a_rafraichir = 1;
+    }
+}
+
+void T07_LeverArret(void)
+{
+    if (arret_actif)
+    {
+        arret_actif = 0;
+        a_rafraichir = 1;   /* les consignes du RPi réapparaissent */
+    }
+}
+
+uint8_t T07_ArretActif(void)
+{
+    return arret_actif;
+}
+
 uint8_t T07_TraiterTrameCan(const CanTrame *trame)
 {
     switch (trame->id)
@@ -487,6 +532,21 @@ uint8_t T07_TraiterTrameCan(const CanTrame *trame)
         case ECLAIRAGE_CMD:
             TraiterEclairage(trame);
             return 1;
+
+#if T07_JAUNE_SUR_ARRET
+        /* T07 regarde seulement passer ces trames : retourne 0 pour que la
+         * partie commune et les autres tâches les reçoivent aussi. */
+        case ARRET_HAUT:
+        case ARRET_BAS:
+        case ARRET_BORNE:
+        case ARRET_RPI:
+            T07_SignalerArret();
+            return 0;
+
+        case REARMEMENT_CMD:
+            T07_LeverArret();
+            return 0;
+#endif
 
         default:
             return 0;   /* pas une trame de T07 */

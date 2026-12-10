@@ -110,6 +110,13 @@
  * actuelle de l'équipe, à confirmer : point 3 de la fiche T07). */
 #define T07_ETAT_SUR_PERTE_RPI    0
 
+/* Arrêt prioritaire (point 3 de la fiche T07, décision de l'équipe) :
+ * 1 = dès qu'une trame ARRET_* (0x001 à 0x004) passe sur le bus, toutes
+ * les DEL de places clignotent en jaune (Haut : ses DEL de décoration).
+ * Les consignes du RPi restent en mémoire et reviennent à REARMEMENT_CMD
+ * (0x050). L'éclairage blanc ne change pas. 0 = arrêt ignoré par T07. */
+#define T07_JAUNE_SUR_ARRET       1
+
 /* Rôle de la plaque pilotée par cette carte.
  * Répartition de l'équipe 5 : chaque STM32 pilote la plaque la plus proche
  * (la fiche T07 v1.1 donnait Bas / Haut / Borne). Les trames ne changent

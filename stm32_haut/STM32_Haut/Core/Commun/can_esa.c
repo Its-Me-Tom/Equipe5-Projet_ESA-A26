@@ -35,6 +35,10 @@ static const uint16_t ids_acceptes[] =
 #if T07_A_DES_PLACES
     DEL_PLACE_CMD,
 #endif
+#if T07_JAUNE_SUR_ARRET
+    ARRET_HAUT, ARRET_BAS, ARRET_BORNE, ARRET_RPI,  /* DEL en jaune clignotant */
+    REARMEMENT_CMD,                                 /* retour des consignes    */
+#endif
 
     /* Autres tâches : ajouter leurs ID ici. Exemples :
      *   ARRET_RPI, REARMEMENT_CMD, SYNCHRO_CMD        (arrêt et synchro)

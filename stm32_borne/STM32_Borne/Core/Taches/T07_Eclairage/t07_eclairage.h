@@ -56,6 +56,14 @@ void LED_AppliquerEtatSur(void);
 bool LED_DefinirCouleurPlace(uint8_t place, uint8_t rouge, uint8_t vert, uint8_t bleu, uint8_t mode);
 bool RGB_DefinirCouleur(uint8_t rouge, uint8_t vert, uint8_t bleu);
 
+/* Arrêt prioritaire : DEL de places en jaune clignotant, consignes gardées.
+ * Appelées par T07_TraiterTrameCan() (ARRET_* et REARMEMENT_CMD); la
+ * partie commune peut aussi les appeler pour un arrêt local de la carte,
+ * car une carte ne reçoit pas ses propres trames ARRET_*. */
+void T07_SignalerArret(void);
+void T07_LeverArret(void);
+uint8_t T07_ArretActif(void);
+
 /* Réception CAN (branchée dans recepteurs[] de can_esa.c) */
 uint8_t T07_TraiterTrameCan(const CanTrame *trame);
 
