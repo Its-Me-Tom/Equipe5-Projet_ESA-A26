@@ -4,6 +4,11 @@ Les trois projets `STM32_Bas`, `STM32_Haut` et `STM32_Borne` ont le même
 code et le même `.ioc`. La seule différence est la ligne
 `#define CARTE ...` dans `Core/Commun/carte_config.h`.
 
+Exception : le code des moteurs de Sam (T08-T10) est seulement dans
+`STM32_Haut` (dossier `Core/Taches/T08_T10_Mecanique`, pilotes
+`ClickBoard_IO_MUX` et `MCP3423`, section T08-T10 de `carte_config.h`,
+appels dans `main.c` et `can_esa.c`).
+
 ## Arborescence
 
 Même organisation que le projet LitDeClous : les pilotes de matériel dans
@@ -19,6 +24,8 @@ STM32_Xxx/
 │   │   ├── protocole_can.h     Identifiants du protocole CAN v1.6
 │   │   └── can_esa.c/.h        Gestionnaire CAN unique, heartbeat
 │   └── Taches/                 UN DOSSIER PAR TÂCHE
+│       ├── T06_Detection/      T06 : capteurs IR des 14 places (Bas)
+│       │   └── t06_detection.c/.h
 │       ├── T07_Eclairage/      T07, Tom : DEL des places et éclairage
 │       │   └── t07_eclairage.c/.h
 │       └── T08_T10_Mecanique/  T08-T10, Sam : élévation, rotation, bras
@@ -54,7 +61,8 @@ utilise les pilotes.
    `{ verifier, appliquer }` dans `rearmements[]` (point 3).
 5. Dans `main.c`, appeler `XX_Init()` avant `CanEsa_Init()` et `XX_Task()`
    dans la boucle.
-6. Recopier les changements dans les trois projets (Bas, Haut, Borne).
+6. Recopier les changements dans les trois projets (Bas, Haut, Borne),
+   sauf ceux de T08-T10 (Haut seulement).
 
 Règles : un seul gestionnaire CAN par carte, rien de long sous
 interruption, pas de `HAL_Delay()` dans la boucle principale.
@@ -86,6 +94,31 @@ interruption, pas de `HAL_Delay()` dans la boucle principale.
 - DEL de la Discovery (sauf sur le Haut) : vert = heartbeat,
   orange = RPi présent, rouge = erreur CAN.
 
+## T06 en bref (STM32 Bas)
+
+- Actif seulement sur le Bas (`T06_ACTIF`). Sur le Haut et la Borne,
+  le code est compilé mais ne fait rien.
+- Une ClickBoard (PCB-04) par plaque de stationnement (PCB-03, via PCB-06) :
+  - mikroBUS 1 (I2C3 PA8/PC9, PWM PB1 = TIM3_CH4) : étage 2, places 8 à 14
+  - mikroBUS 2 (I2C1 PB6/PB9, PWM PA1 = TIM2_CH2) : étage 1, places 1 à 7
+- Câblage : ClickBoard J1 -> IR_IN (récepteurs), J2 -> IR_PWM (émetteurs).
+  Cavaliers « Mode » de la ClickBoard sur PWM. Adresse 0x20 ou 0x21
+  (le code essaie les deux).
+- Le PWM 38 kHz (50 %) part du mikroBUS et passe par le multiplexeur : un seul
+  émetteur allumé à la fois. Le code choisit un canal (P1.0-P1.2), attend
+  `T06_ATTENTE_US`, puis lit le récepteur (P0.x, à 0 = voiture).
+- Un changement est publié après `T06_LECTURES_CONFIRMATION` lectures
+  identiques (environ 30 ms) : `IR_BAS_CHANGEMENT` (0x300).
+- `IR_BAS_COMPLET` (0x301) : au démarrage, sur `IR_LECTURE_CMD` (0x302),
+  sur `SYNCHRO_CMD` (0x01 ou 0x03), toutes les 60 s et quand la validité
+  change. Validité 0 si une ClickBoard ne répond pas (reconnexion toutes
+  les 2 s).
+- Ordre des capteurs et polarité dans `carte_config.h`
+  (`T06_CANAUX_MIKROBUS1/2`, `T06_PRESENCE_NIVEAU_BAS`).
+- Le pilote TCA6416A (de Sam) inverse les ports dans ses fonctions par broche;
+  T06 n'utilise que les fonctions par port et ne modifie pas le pilote.
+- Périphériques ajoutés au `.ioc` : I2C1, TIM2 CH2, TIM3 CH4.
+
 ## T08-T10 en bref (Sam, STM32 Haut)
 
 - Code de la branche `sam` copié tel quel dans `Core/Taches/T08_T10_Mecanique`.
@@ -96,7 +129,7 @@ interruption, pas de `HAL_Delay()` dans la boucle principale.
   bras PD14 DIR / PD15 ENABLE; ClickBoard des détecteurs d'étage sur I2C3
   (PA8 SCL, PC9 SDA, mikroBUS 1).
 - I2C3 est dans le `.ioc` (fichiers `i2c.c/.h`), commun aux trois cartes :
-  le Bas en aura besoin pour sa ClickBoard des IR.
+  le Bas s'en sert aussi pour la ClickBoard IR du mikroBUS 1.
 - Toute trame `ARRET_*` coupe les trois moteurs.
 - Sans ClickBoard, la carte démarre quand même : l'élévation refuse
   simplement tout mouvement.

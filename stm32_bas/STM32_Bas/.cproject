@@ -47,9 +47,7 @@
 									<listOptionValue builtIn="false" value="../Core/Commun"/>
 									<listOptionValue builtIn="false" value="../Core/Taches/T07_Eclairage"/>
 									<listOptionValue builtIn="false" value="../Drivers/BSP/APA102"/>
-									<listOptionValue builtIn="false" value="../Core/Taches/T08_T10_Mecanique"/>
-									<listOptionValue builtIn="false" value="../Drivers/BSP/ClickBoard_IO_MUX"/>
-									<listOptionValue builtIn="false" value="../Drivers/BSP/MCP3423"/>
+									<listOptionValue builtIn="false" value="../Core/Taches/T06_Detection"/>
 									<listOptionValue builtIn="false" value="../Drivers/BSP/TCA6416A"/>
 									<listOptionValue builtIn="false" value="../Drivers/STM32F4xx_HAL_Driver/Inc"/>
 									<listOptionValue builtIn="false" value="../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy"/>
@@ -130,9 +128,7 @@
 									<listOptionValue builtIn="false" value="../Core/Commun"/>
 									<listOptionValue builtIn="false" value="../Core/Taches/T07_Eclairage"/>
 									<listOptionValue builtIn="false" value="../Drivers/BSP/APA102"/>
-									<listOptionValue builtIn="false" value="../Core/Taches/T08_T10_Mecanique"/>
-									<listOptionValue builtIn="false" value="../Drivers/BSP/ClickBoard_IO_MUX"/>
-									<listOptionValue builtIn="false" value="../Drivers/BSP/MCP3423"/>
+									<listOptionValue builtIn="false" value="../Core/Taches/T06_Detection"/>
 									<listOptionValue builtIn="false" value="../Drivers/BSP/TCA6416A"/>
 									<listOptionValue builtIn="false" value="../Drivers/STM32F4xx_HAL_Driver/Inc"/>
 									<listOptionValue builtIn="false" value="../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy"/>

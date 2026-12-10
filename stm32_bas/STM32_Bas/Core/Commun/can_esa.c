@@ -15,8 +15,8 @@
 #include "can_esa.h"
 #include "carte_config.h"
 #include "protocole_can.h"
+#include "t06_detection.h"
 #include "t07_eclairage.h"
-#include "t08_t10_mecanique.h"
 #include <string.h>
 
 /* ========================================================================= */
@@ -39,6 +39,12 @@ static const uint16_t ids_acceptes[] =
     DEL_PLACE_CMD,
 #endif
 
+    /* T06 — détection IR (Bas) */
+#if T06_ACTIF
+    IR_LECTURE_CMD,
+    SYNCHRO_CMD,
+#endif
+
     /* Autres tâches : ajouter leurs ID ici. Exemples :
      *   ARRET_RPI, REARMEMENT_CMD, SYNCHRO_CMD        (arrêt et synchro)
      *   IR_LECTURE_CMD                                (T06, Bas et Haut)
@@ -53,8 +59,8 @@ static const uint16_t ids_acceptes[] =
  * l'une d'elles retourne 1. */
 static const CanRecepteur recepteurs[] =
 {
+    IR_TraiterTrameCan,         /* T06 — détection IR (Bas) */
     T07_TraiterTrameCan,        /* T07 — DEL et éclairage (Tom) */
-    Mecanique_TraiterTrameCan,  /* T08-T10 — moteurs, Haut (Sam) : arrêt */
 
     /* Autres tâches : ajouter leur fonction ici. */
 };

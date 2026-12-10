@@ -155,25 +155,37 @@
 #define T07_NB_PLACES             7U     /* places par plaque */
 
 /* ========================================================================= */
-/* T08 à T10 — élévation, rotation et bras            Responsable : Sam      */
+/* T06 — détection des véhicules par IR (STM32 Bas)                          */
 /* ========================================================================= */
-/* Code de la branche sam, dans Core/Taches/T08_T10_Mecanique.
- * Broches (dans les modules de Sam) :
- *   élévation : PD12 STEP, PD13 DIR       (Moteur_Step.h)
- *   rotation  : PC4 STEP,  PB0 DIR        (Moteur_Step.h)
- *   bras      : PD14 DIR,  PD15 ENABLE    (Drive_DC.c)
- *   ClickBoard des détecteurs d'étage : I2C3, PA8 SCL / PC9 SDA (mikroBUS 1) */
-#if CARTE == CARTE_HAUT
-  #define T08_T10_ACTIF           1
+/* Code dans Core/Taches/T06_Detection. Une ClickBoard PCB-04 par plaque :
+ *   mikroBUS 1 : I2C3 (PA8 SCL, PC9 SDA), PWM 38 kHz PB1 = TIM3_CH4
+ *   mikroBUS 2 : I2C1 (PB6 SCL, PB9 SDA), PWM 38 kHz PA1 = TIM2_CH2
+ * Cavaliers « Mode » des ClickBoards : PWM. Adresse (S1) : 0x21 ou 0x20,
+ * les deux sont essayées. */
+#if CARTE == CARTE_BAS
+  #define T06_ACTIF               1
 #else
-  #define T08_T10_ACTIF           0
+  #define T06_ACTIF               0      /* Haut : capteur de rampe pas encore fait */
 #endif
 
-#define T08_T10_TEST_BOUTON       0      /* 1 = essai de Sam sans CAN : le bouton
-                                          * bleu déploie / retracte le bras */
+/* Canal de la ClickBoard (D1 à D8 du PCB-03, S0-S7 / P0.0-P0.7) -> indice
+ * CAN de la place (0 à 13 = places 1 à 14). 0xFF = canal non utilisé.
+ * À CORRIGER après l'essai sur la maquette si l'ordre n'est pas le bon. */
+#define T06_CANAUX_MIKROBUS2      { 0U, 1U, 2U, 3U, 4U, 5U, 6U, 0xFFU }      /* étage 1 : places 1-7  */
+#define T06_CANAUX_MIKROBUS1      { 7U, 8U, 9U, 10U, 11U, 12U, 13U, 0xFFU }  /* étage 2 : places 8-14 */
+
+/* Le TSSP4038 met sa sortie à 0 quand il reçoit la porteuse de 38 kHz.
+ * 1 : voiture présente = IR réfléchi par la voiture = sortie à 0.
+ * 0 : l'inverse (faisceau coupé par la voiture). À confirmer sur banc. */
+#define T06_PRESENCE_NIVEAU_BAS   1
+
+#define T06_ATTENTE_US            600U   /* émetteur allumé avant la lecture (≈ 23 périodes) */
+#define T06_LECTURES_CONFIRMATION 3U     /* lectures identiques de suite pour un changement */
+#define T06_PERIODE_COMPLET_MS    60000U /* état complet 0x301 toutes les 60 s */
+#define T06_DELAI_RECONNEXION_MS  2000U  /* nouvel essai d'une ClickBoard muette */
 
 /* ========================================================================= */
-/* Autres tâches : ajouter ici leur section (T01, T05, T06)                  */
+/* Autres tâches : ajouter ici leur section (T01, T05)                       */
 /* ========================================================================= */
 
 #endif /* INC_CARTE_CONFIG_H_ */

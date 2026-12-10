@@ -32,7 +32,7 @@
 #include "carte_config.h"     /* identité de la carte : CARTE_BAS, CARTE_HAUT ou CARTE_BORNE */
 #include "can_esa.h"          /* PARTIE COMMUNE : gestionnaire CAN unique */
 #include "t07_eclairage.h"    /* T07 — DEL et éclairage (Tom) */
-#include "t08_t10_mecanique.h" /* T08-T10 — élévation, rotation, bras (Sam) */
+#include "t06_detection.h"     /* T06 — détection des véhicules par IR (Bas) */
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -105,13 +105,16 @@ int main(void)
   MX_USART3_UART_Init();
   MX_USB_OTG_FS_PCD_Init();
   MX_I2C3_Init();
+  MX_I2C1_Init();
+  MX_TIM2_Init();
+  MX_TIM3_Init();
   /* USER CODE BEGIN 2 */
 
   /* T07 — DEL et éclairage : tout éteint jusqu'à la première consigne */
   LED_Init();
 
-  /* T08-T10 — moteurs et détecteurs d'étage (Haut seulement) */
-  Mecanique_Init(&hi2c3);
+  /* T06 — capteurs IR des 14 places (Bas seulement) */
+  IR_Init();
 
   /* Autres tâches : leurs fonctions d'initialisation ici */
 
@@ -139,7 +142,7 @@ int main(void)
     /* Chaque tâche est non bloquante : pas de HAL_Delay() dans la boucle */
     CanEsa_Task();      /* PARTIE COMMUNE : réception, heartbeat, envois */
     LED_Task();         /* T07 : clignotement, décoration, envoi aux DEL */
-    Mecanique_Task();   /* T08-T10 : moteurs pas à pas, bras, détecteurs */
+    IR_Task();          /* T06 : balayage des capteurs IR, trames 0x300/0x301 */
 
     /* Autres tâches : leur fonction ..._Task() ici */
   }
