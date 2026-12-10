@@ -67,6 +67,7 @@ Project\ Logs*/
 *.xls
 *.xlsx
 *.csv
+!rpi/data/*.csv
 *.html
 *.htm
 # Fichiers de cache / preferences locales
