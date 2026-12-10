@@ -72,6 +72,12 @@ TARIF_CENTS_PAR_MINUTE = 25      # tarif, en cents par minute commencée
 DELAI_PAIEMENT_S = 60.0          # fenêtre de paiement
 NUMERO_TRANSACTION_MAX = 999999  # numéro à six chiffres
 
+# ----------------------------------------------------------------------
+# Billet de stationnement (T03 / T05)
+# ----------------------------------------------------------------------
+DELAI_IMPRESSION_S = 3.0         # attente des accusés de l'imprimante
+ESSAIS_IMPRESSION = 2            # 1 envoi + 1 renvoi, puis le billet est refusé
+
 
 # ----------------------------------------------------------------------
 # Bus CAN

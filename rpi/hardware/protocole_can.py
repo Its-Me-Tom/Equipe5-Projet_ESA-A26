@@ -104,3 +104,13 @@ ECLAIRAGE_NIVEAU2_ETAT = ECLAIRAGE_BORNE_ETAT   # éclairage niveau 2  (STM32 Ha
 # Résultat des accusés de T07 (DB2)
 ACCUSE_REFUSE = 0
 ACCUSE_APPLIQUE = 1
+
+
+# ----------------------------------------------------------------------
+# Imprimante de la borne (T05) — billet de stationnement
+# ----------------------------------------------------------------------
+IMPRESSION_ETAT = 0x230         # Borne -> RPi, DLC 3 : séquence, résultat, code d'erreur
+IMPRESSION_CMD = 0x360          # RPi -> Borne, DLC 8 : séq., type, numéro (4 octets), place, réservé
+IMPRESSION_DATE = 0x361         # RPi -> Borne, DLC 7 : séq., année-2000, mois, jour, h, min, s
+
+IMPRESSION_TYPE_BILLET = 0x01

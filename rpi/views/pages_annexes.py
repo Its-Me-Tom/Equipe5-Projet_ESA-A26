@@ -295,6 +295,8 @@ class PageRetrait(QWidget):
     def _executer_retrait(self, code: str) -> None:
         """Appelée une fois, avec le code à 6 chiffres entré."""
         # >>> ICI : mettre la commande de retrait de la voiture
+
+        
         pass
 
     def _rouvrir(self) -> None:

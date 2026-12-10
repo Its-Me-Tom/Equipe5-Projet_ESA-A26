@@ -10,6 +10,7 @@ import sys
 
 from PyQt6.QtWidgets import QApplication
 
+from controllers.controleur_ecran import ControleurEcran
 from views.main_interface import InterfacePrincipale
 from views.page_parking import PageParking
 from views.pages_annexes import PageMoteur, PageRetrait, creer_page_test
