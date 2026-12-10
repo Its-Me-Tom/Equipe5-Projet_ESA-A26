@@ -49,7 +49,7 @@ from simulation.faux_broker import BROKER
 # ----------------------------------------------------------------------
 # RÉGLAGES DU TEST (modifiez ici)
 # ----------------------------------------------------------------------
-MATERIEL_REEL = True       # True = vrai bus can0 (aucun STM32 Haut ne répond) | False = simulation
+MATERIEL_REEL = False       # True = vrai bus can0 (aucun STM32 Haut ne répond) | False = simulation
 
 # lancer_tous_les_tests.py force la simulation (ESA_SIMULATION=1) sans modifier les réglages
 if os.environ.get("ESA_SIMULATION") == "1":

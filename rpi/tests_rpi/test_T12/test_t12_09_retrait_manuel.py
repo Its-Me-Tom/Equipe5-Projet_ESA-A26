@@ -47,7 +47,7 @@ from simulation.faux_broker import BROKER
 # ----------------------------------------------------------------------
 # RÉGLAGES DU TEST (modifiez ici)
 # ----------------------------------------------------------------------
-MATERIEL_REEL = True       # True = vrai bus can0 + vrai IR de la rampe (STM32 Haut) | False = simulation
+MATERIEL_REEL = False       # True = vrai bus can0 + vrai IR de la rampe (STM32 Haut) | False = simulation
 FONCTIONS_REELLES = {"ir_rampe"}
 
 # lancer_tous_les_tests.py force la simulation (ESA_SIMULATION=1) sans modifier les réglages
