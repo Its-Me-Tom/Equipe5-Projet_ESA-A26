@@ -7,6 +7,9 @@ Quand l'utilisateur touche un emplacement :
     4. billet imprimé -> la séquence de dépôt est lancée (point d'appel plus bas);
        billet refusé  -> transaction annulée et place remise LIBRE.
 
+Une place LIBRE où l'IR (T06) voit déjà un véhicule est refusée, avec une
+anomalie non critique pour T13 (une seule par place).
+
 États de la sélection (pour l'écran) : INACTIF, IMPRESSION, DEPOT, ECHEC.
 """
 
@@ -52,6 +55,10 @@ class GestionSelection:
 
         if self.stationnement.etats_places.get(place) != etats.PLACE_LIBRE:
             return self._refuser(f"La place {numero_emplacement} n'est pas libre")
+
+        if self.stationnement.presence_places.get(place) is True:
+            self._signaler_vehicule_non_prevu(place)
+            return self._refuser(f"Un véhicule est déjà détecté sur la place {numero_emplacement}")
 
         # 1) Numéro de transaction (T04)
         try:
@@ -100,11 +107,24 @@ class GestionSelection:
             self.journal(f"T03 : séquence de dépôt à lancer (transaction {transaction_id:06d}, place {place})")
             return
 
-        if self.depot.effectuer_depot(transaction_id, place):
-            self.message = f"Billet {transaction_id:06d} imprimé : dépôt effectué à la place {place}"
-        else:
+        if not self.depot.effectuer_depot(transaction_id, place):
             self.etat = ECHEC
             self.message = f"Dépôt impossible : {self.depot.derniere_erreur}"
+        elif self.depot.en_attente(transaction_id):
+            self.message = f"Billet {transaction_id:06d} imprimé : déposez le véhicule à la place {place}"
+        else:
+            self.message = f"Billet {transaction_id:06d} imprimé : dépôt effectué à la place {place}"
+
+    def depot_termine(self, transaction_id: int, reussi: bool, message: str):
+        """Appelée par T11 quand un dépôt qui attendait l'IR se termine."""
+        if transaction_id != self.transaction_id:
+            return
+
+        if reussi:
+            self.message = f"Billet {transaction_id:06d} : dépôt effectué à la place {self.place}"
+        else:
+            self.etat = ECHEC
+            self.message = f"Dépôt impossible : {message}"
 
     def terminer(self):
         """L'écran a fini d'afficher le résultat : retour à l'état de repos."""
@@ -120,6 +140,15 @@ class GestionSelection:
         self.transactions.annuler_transaction(transaction_id)
         if self.stationnement.etats_places.get(place) == etats.PLACE_RESERVEE:
             self.stationnement.etats_places[place] = etats.PLACE_LIBRE
+
+    def _signaler_vehicule_non_prevu(self, place: str):
+        deja = any(anomalie["code"] == "VEHICULE_NON_PREVU" and anomalie["place"] == place
+                   for anomalie in self.stationnement.anomalies)
+        if not deja:
+            self.stationnement.ajouter_anomalie(
+                "T03", "VEHICULE_NON_PREVU", f"Véhicule détecté sur la place libre {place}",
+                place=place, critique=False,
+            )
 
     def _refuser(self, message: str) -> bool:
         self.etat = ECHEC

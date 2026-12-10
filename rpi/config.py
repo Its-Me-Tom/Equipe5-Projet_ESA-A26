@@ -78,6 +78,11 @@ NUMERO_TRANSACTION_MAX = 999999  # numéro à six chiffres
 DELAI_IMPRESSION_S = 3.0         # attente des accusés de l'imprimante
 ESSAIS_IMPRESSION = 2            # 1 envoi + 1 renvoi, puis le billet est refusé
 
+# Dépôt (T11) : après le billet, la place reste RÉSERVÉE jusqu'à ce que l'IR
+# de la place voie le véhicule; elle passe alors à OCCUPÉ.
+DEPOT_ATTEND_IR = True           # False = dépôt confirmé dès le billet imprimé (sans IR)
+DELAI_DEPOT_IR_S = 120.0         # sans détection : dépôt annulé, place remise LIBRE
+
 
 # ----------------------------------------------------------------------
 # Bus CAN

@@ -99,6 +99,7 @@ class ServiceRPi:
             self.journaliser, depot=self.gestion_depot,
         )
         self.impression.a_la_fin = self.selection.billet_termine
+        self.gestion_depot.a_la_fin = self.selection.depot_termine
 
         # --- T07 : DEL et éclairage ---
         self.eclairage = GestionEclairage(self.can, self.stationnement, self.horloge, self.journaliser)
@@ -150,6 +151,7 @@ class ServiceRPi:
             self.etats_ir.mettre_a_jour,             # T06 (perte de heartbeat)
             self.retrait.mettre_a_jour,              # T12
             self.impression.mettre_a_jour,           # T05 (délai des accusés)
+            self.gestion_depot.mettre_a_jour,        # T11 (attente de l'IR de la place)
             self.eclairage.mettre_a_jour,            # T07
             self.supervision.mettre_a_jour,          # T13
             self.heartbeat.mettre_a_jour,            # commun
@@ -198,6 +200,7 @@ class ServiceRPi:
             self.journaliser(f"T04 : reprise — {note}")
 
         self.stationnement.reconstruire_places(self.transactions.obtenir_transactions())
+        self.gestion_depot.reprendre(self.transactions.obtenir_transactions())
         self._remettre_vehicules_simules()
 
         # Éclairage blanc des trois niveaux (T07). Les DEL des places
