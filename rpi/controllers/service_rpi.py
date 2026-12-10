@@ -29,12 +29,13 @@ from models.t02_gestion_comptes import GestionComptes
 from models.t03_selection_emplacement import GestionSelection
 from models.t04_gestion_transactions import GestionTransactions
 from models.t05_impression import GestionImpression
+from models.t06_detection_ir import EtatsIR
 from models.t07_gestion_eclairage import GestionEclairage
 from models.t11_gestion_depot import GestionDepot
 from models.t12_gestion_retrait import GestionRetrait
 from models.t13_supervision_mqtt import SupervisionMQTT
 from network.mqtt_client import MqttClient
-from simulation.doublures import DepotSimule, RecepteurIRSimule
+from simulation.doublures import DepotSimule
 
 try:
     from simulation.faux_stm32 import FauxStm32
@@ -118,8 +119,9 @@ class ServiceRPi:
         # POINT DE BRANCHEMENT : modules des coéquipiers
         # Remplacer chaque doublure par le vrai module quand il existe.
         # --------------------------------------------------------------
-        # T06 (IR, partie RPi) — doublure
-        self.recepteur_ir = RecepteurIRSimule(self.stationnement, self.retrait.traiter_presence_ir)
+        # T06 (IR, partie RPi) : états physiques des 14 places et de la rampe
+        self.etats_ir = EtatsIR(self.can, self.stationnement, self.horloge, self.journaliser,
+                                signaler_presence=self.retrait.traiter_presence_ir)
 
         # T03 + T11 (dépôt) — doublure
         self.depot = DepotSimule(self.stationnement, self.transactions, self.horloge)
@@ -130,7 +132,7 @@ class ServiceRPi:
         # --------------------------------------------------------------
         # Fonctions appelées pour CHAQUE trame CAN reçue
         self.receveurs_can = [
-            self.recepteur_ir.traiter_trame_can,     # T06 (doublure)
+            self.etats_ir.traiter_trame_can,         # T06
             self.retrait.traiter_reponse_can,        # T12
             self.impression.traiter_reponse_can,     # T05 (accusés du billet)
             self._transmettre_a_eclairage,           # T07
@@ -145,6 +147,7 @@ class ServiceRPi:
 
         # Fonctions appelées à CHAQUE tour de boucle
         self.taches_boucle = [
+            self.etats_ir.mettre_a_jour,             # T06 (perte de heartbeat)
             self.retrait.mettre_a_jour,              # T12
             self.impression.mettre_a_jour,           # T05 (délai des accusés)
             self.eclairage.mettre_a_jour,            # T07

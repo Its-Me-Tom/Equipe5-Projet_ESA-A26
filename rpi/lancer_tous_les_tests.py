@@ -1,12 +1,12 @@
 """Lance tous les tests un par un EN SIMULATION et affiche un résumé (optionnel).
 
-    python3 lancer_tous_les_tests.py             tous les tests (T02, T04, T07, T12, T13)
+    python3 lancer_tous_les_tests.py             tous les tests (T02, T04, T06, T07, T12, T13)
     python3 lancer_tous_les_tests.py t07         seulement les tests de T07
     python3 lancer_tous_les_tests.py t07 --details   affiche aussi tout ce que chaque test écrit
 
 Chaque test est un script AUTONOME qu'on peut lancer seul : ce lanceur ne
 fait que les exécuter l'un après l'autre. Rien n'est écrit sur le disque.
-Les tests sont rangés dans tests_rpi/test_T02/, test_T04/, ... test_T13/.
+Les tests sont rangés dans tests_rpi/test_T02/, test_T04/, test_T06/, ... test_T13/.
 
 Les tests commencent avec MATERIEL_REEL = True (vrai matériel) : lancés à
 la main, ils utilisent le matériel. Ce lanceur, lui, les fait tous tourner
