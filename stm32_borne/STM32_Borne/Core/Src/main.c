@@ -33,7 +33,6 @@
 #include "can_esa.h"          /* PARTIE COMMUNE : gestionnaire CAN unique */
 #include "t07_eclairage.h"    /* T07 — DEL et éclairage (Tom) */
 #include "t06_detection.h"     /* T06 — détection des véhicules par IR (Bas) */
-#include "t08_t10_mecanique.h" /* T08-T10 — élévation, rotation, bras (Sam) */
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -117,9 +116,6 @@ int main(void)
   /* T06 — capteurs IR des 14 places (Bas seulement) */
   IR_Init();
 
-  /* T08-T10 — moteurs et détecteurs d'étage (Haut seulement) */
-  Mecanique_Init(&hi2c3);
-
   /* Autres tâches : leurs fonctions d'initialisation ici */
 
   /* PARTIE COMMUNE — CAN : en dernier, quand les tâches sont prêtes à
@@ -147,7 +143,6 @@ int main(void)
     CanEsa_Task();      /* PARTIE COMMUNE : réception, heartbeat, envois */
     LED_Task();         /* T07 : clignotement, décoration, envoi aux DEL */
     IR_Task();          /* T06 : balayage des capteurs IR, trames 0x300/0x301 */
-    Mecanique_Task();   /* T08-T10 : moteurs pas à pas, bras, détecteurs */
 
     /* Autres tâches : leur fonction ..._Task() ici */
   }

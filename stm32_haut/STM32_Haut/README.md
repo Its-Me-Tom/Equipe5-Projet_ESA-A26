@@ -4,6 +4,11 @@ Les trois projets `STM32_Bas`, `STM32_Haut` et `STM32_Borne` ont le même
 code et le même `.ioc`. La seule différence est la ligne
 `#define CARTE ...` dans `Core/Commun/carte_config.h`.
 
+Exception : le code des moteurs de Sam (T08-T10) est seulement dans
+`STM32_Haut` (dossier `Core/Taches/T08_T10_Mecanique`, pilotes
+`ClickBoard_IO_MUX` et `MCP3423`, section T08-T10 de `carte_config.h`,
+appels dans `main.c` et `can_esa.c`).
+
 ## Arborescence
 
 Même organisation que le projet LitDeClous : les pilotes de matériel dans
@@ -56,7 +61,8 @@ utilise les pilotes.
    `{ verifier, appliquer }` dans `rearmements[]` (point 3).
 5. Dans `main.c`, appeler `XX_Init()` avant `CanEsa_Init()` et `XX_Task()`
    dans la boucle.
-6. Recopier les changements dans les trois projets (Bas, Haut, Borne).
+6. Recopier les changements dans les trois projets (Bas, Haut, Borne),
+   sauf ceux de T08-T10 (Haut seulement).
 
 Règles : un seul gestionnaire CAN par carte, rien de long sous
 interruption, pas de `HAL_Delay()` dans la boucle principale.

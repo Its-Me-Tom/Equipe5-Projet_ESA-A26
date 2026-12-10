@@ -17,7 +17,6 @@
 #include "protocole_can.h"
 #include "t06_detection.h"
 #include "t07_eclairage.h"
-#include "t08_t10_mecanique.h"
 #include <string.h>
 
 /* ========================================================================= */
@@ -62,7 +61,6 @@ static const CanRecepteur recepteurs[] =
 {
     IR_TraiterTrameCan,         /* T06 — détection IR (Bas) */
     T07_TraiterTrameCan,        /* T07 — DEL et éclairage (Tom) */
-    Mecanique_TraiterTrameCan,  /* T08-T10 — moteurs, Haut (Sam) : arrêt */
 
     /* Autres tâches : ajouter leur fonction ici. */
 };
