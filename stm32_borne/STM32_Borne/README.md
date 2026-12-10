@@ -42,13 +42,27 @@ utilise les pilotes.
    pour **Debug et Release**.
 3. Ajouter sa section dans `carte_config.h`.
 4. Dans `can_esa.c`, ajouter ses ID dans `ids_acceptes[]` et sa fonction
-   de réception dans `recepteurs[]` (les deux « POINT DE BRANCHEMENT »).
+   de réception dans `recepteurs[]` (« POINT DE BRANCHEMENT » 1 et 2).
+   Si la tâche a des conditions de reprise après un arrêt, ajouter
+   `{ verifier, appliquer }` dans `rearmements[]` (point 3).
 5. Dans `main.c`, appeler `XX_Init()` avant `CanEsa_Init()` et `XX_Task()`
    dans la boucle.
 6. Recopier les changements dans les trois projets (Bas, Haut, Borne).
 
 Règles : un seul gestionnaire CAN par carte, rien de long sous
 interruption, pas de `HAL_Delay()` dans la boucle principale.
+
+## Arrêt et réarmement (partie commune, `can_esa.c`)
+
+- Toute trame `ARRET_*` (0x001 à 0x004) verrouille la carte : heartbeat
+  « arrêt verrouillé », puis la trame continue vers les tâches pour que
+  chacune arrête ce qui la concerne.
+- Défaut critique local : appeler `CanEsa_DeclencherArret(motif, source,
+  détail)`. La carte envoie son `ARRET_*` et s'arrête elle-même.
+- `REARMEMENT_CMD` (0x050) : `can_esa.c` consulte `rearmements[]`. Si
+  aucune tâche ne refuse, il appelle les `appliquer`, remet « prêt » et
+  répond accepté; sinon il répond refusé avec le motif de la tâche.
+  Aucun mouvement n'est relancé.
 
 ## T07 en bref
 
@@ -60,5 +74,7 @@ interruption, pas de `HAL_Delay()` dans la boucle principale.
   Borne = places 1-7 et niveau 0; Bas = places 8-14 et niveau 1;
   Haut = toit, niveau 2, DEL paires en décoration (`T07_DISCO`).
 - `T07_MODE_DEMO = 1` dans `carte_config.h` : démonstration sans RPi.
+- Arrêt : DEL de places en jaune clignotant (`T07_JAUNE_SUR_ARRET`),
+  couleurs rétablies quand le réarmement est accepté.
 - DEL de la Discovery (sauf sur le Haut) : vert = heartbeat,
   orange = RPi présent, rouge = erreur CAN.

@@ -113,8 +113,9 @@
 /* Arrêt prioritaire (point 3 de la fiche T07, décision de l'équipe) :
  * 1 = dès qu'une trame ARRET_* (0x001 à 0x004) passe sur le bus, toutes
  * les DEL de places clignotent en jaune (Haut : ses DEL de décoration).
- * Les consignes du RPi restent en mémoire et reviennent à REARMEMENT_CMD
- * (0x050). L'éclairage blanc ne change pas. 0 = arrêt ignoré par T07. */
+ * Les consignes du RPi restent en mémoire et reviennent quand can_esa.c
+ * accepte le réarmement (REARMEMENT_CMD, 0x050). L'éclairage blanc ne
+ * change pas. 0 = arrêt ignoré par T07. */
 #define T07_JAUNE_SUR_ARRET       1
 
 /* Rôle de la plaque pilotée par cette carte.

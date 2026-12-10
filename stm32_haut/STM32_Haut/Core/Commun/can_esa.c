@@ -29,15 +29,13 @@ static const uint16_t ids_acceptes[] =
 {
     /* Commun */
     HEARTBEAT_RPI,
+    ARRET_HAUT, ARRET_BAS, ARRET_BORNE, ARRET_RPI,  /* arrêt prioritaire */
+    REARMEMENT_CMD,                                 /* réarmement        */
 
     /* T07 — DEL et éclairage (Tom) */
     ECLAIRAGE_CMD,
 #if T07_A_DES_PLACES
     DEL_PLACE_CMD,
-#endif
-#if T07_JAUNE_SUR_ARRET
-    ARRET_HAUT, ARRET_BAS, ARRET_BORNE, ARRET_RPI,  /* DEL en jaune clignotant */
-    REARMEMENT_CMD,                                 /* retour des consignes    */
 #endif
 
     /* Autres tâches : ajouter leurs ID ici. Exemples :
@@ -60,10 +58,32 @@ static const CanRecepteur recepteurs[] =
 };
 
 /* ========================================================================= */
+/* POINT DE BRANCHEMENT n° 3 : réarmement (REARMEMENT_CMD, 0x050)            */
+/* ========================================================================= */
+/* Le réarmement n'est accepté que si TOUTES les tâches de la carte le
+ * permettent (protocole v1.6 : défauts locaux levés, position permettant
+ * une reprise).
+ *   verifier  : retourne 0 si la tâche permet le réarmement, sinon son
+ *               motif de refus (code non nul, envoyé dans DB2 de la
+ *               réponse). NULL = rien à vérifier.
+ *   appliquer : appelée seulement si le réarmement est accepté, pour
+ *               lever l'arrêt de la tâche. Ne lance AUCUN mouvement.
+ *               NULL = rien à faire. */
+static const CanRearmement rearmements[] =
+{
+    { NULL, T07_LeverArret },   /* T07 : aucune condition; DEL rétablies */
+
+    /* Autres tâches : ajouter { verifier, appliquer } ici. Exemple :
+     *   { T09_PeutRearmer, T09_LeverArret },   (rotation, Haut)
+     */
+};
+
+/* ========================================================================= */
 /* Réglages internes                                                         */
 /* ========================================================================= */
 #define NB_IDS_ACCEPTES     (sizeof(ids_acceptes) / sizeof(ids_acceptes[0]))
 #define NB_RECEPTEURS       (sizeof(recepteurs) / sizeof(recepteurs[0]))
+#define NB_REARMEMENTS      (sizeof(rearmements) / sizeof(rearmements[0]))
 #define NB_BANCS_CAN1       14U     /* bancs 0 à 13 pour CAN1 */
 #define TAILLE_FILE_RX      32U     /* trames reçues en attente */
 #define TAILLE_FILE_TX      16U     /* trames à envoyer en attente */
@@ -93,6 +113,11 @@ static uint32_t dernier_heartbeat_ms = 0;
 /* Surveillance du RPi */
 static uint8_t rpi_deja_vu = 0;
 static uint32_t dernier_heartbeat_rpi_ms = 0;
+
+/* Arrêt prioritaire : 1 de la réception (ou de l'émission) d'une trame
+ * ARRET_* jusqu'à un réarmement accepté. Le heartbeat annonce alors
+ * « arrêt verrouillé ». */
+static uint8_t arret_verrouille = 0;
 
 /* ========================================================================= */
 /* Fonctions internes                                                        */
@@ -191,17 +216,89 @@ static void EnvoyerHeartbeat(void)
 #endif
 }
 
-/* Trames traitées par la partie commune elle-même */
-static uint8_t TraiterTrameCommune(const CanTrame *trame)
+static void Verrouiller(void)
 {
-    if (trame->id == HEARTBEAT_RPI)
+    arret_verrouille = 1;
+    etat_carte = HEARTBEAT_VERROUILLE;
+}
+
+/* REARMEMENT_CMD (0x050) : DB0 séquence, DB1 action (0x01 = réarmement).
+ * Réponse REARMEMENT_HAUT/BAS/BORNE : DB0 séquence, DB1 résultat
+ * (0 refusé, 1 accepté), DB2 motif du refus (0 si accepté). */
+static void TraiterRearmement(const CanTrame *trame)
+{
+    if (trame->dlc < 1U)
     {
-        rpi_deja_vu = 1;
-        dernier_heartbeat_rpi_ms = HAL_GetTick();
-        return 1;
+        return;     /* sans séquence, impossible de répondre */
     }
 
-    return 0;
+    uint8_t motif = 0;
+
+    if (trame->dlc != 2U || trame->donnees[1] != REARMEMENT_ACTION_DEMANDE)
+    {
+        motif = CAN_MOTIF_REARMEMENT_INVALIDE;
+    }
+
+    /* Chaque tâche peut refuser; la première qui refuse donne le motif */
+    for (uint32_t i = 0; i < NB_REARMEMENTS && motif == 0U; i++)
+    {
+        if (rearmements[i].verifier != NULL)
+        {
+            motif = rearmements[i].verifier();
+        }
+    }
+
+    if (motif == 0U)
+    {
+        /* Accepté : chaque tâche lève son arrêt, aucun mouvement lancé */
+        for (uint32_t i = 0; i < NB_REARMEMENTS; i++)
+        {
+            if (rearmements[i].appliquer != NULL)
+            {
+                rearmements[i].appliquer();
+            }
+        }
+
+        arret_verrouille = 0;
+        etat_carte = HEARTBEAT_PRET;
+    }
+
+    uint8_t reponse[3];
+
+    reponse[0] = trame->donnees[0];
+    reponse[1] = (motif == 0U) ? 1U : 0U;
+    reponse[2] = motif;
+
+    CanEsa_Envoyer(CAN_ID_REARMEMENT, reponse, 3);
+}
+
+/* Trames traitées par la partie commune elle-même.
+ * Retourne 1 si la trame ne doit pas aller plus loin. */
+static uint8_t TraiterTrameCommune(const CanTrame *trame)
+{
+    switch (trame->id)
+    {
+        case HEARTBEAT_RPI:
+            rpi_deja_vu = 1;
+            dernier_heartbeat_rpi_ms = HAL_GetTick();
+            return 1;
+
+        case ARRET_HAUT:
+        case ARRET_BAS:
+        case ARRET_BORNE:
+        case ARRET_RPI:
+            /* Verrouillage global, puis la trame continue vers les tâches :
+             * chacune arrête ce qui la concerne (T07 : DEL en jaune). */
+            Verrouiller();
+            return 0;
+
+        case REARMEMENT_CMD:
+            TraiterRearmement(trame);
+            return 1;
+
+        default:
+            return 0;
+    }
 }
 
 static void Distribuer(const CanTrame *trame)
@@ -341,7 +438,36 @@ HAL_StatusTypeDef CanEsa_Envoyer(uint16_t id, const uint8_t *donnees, uint8_t dl
 
 void CanEsa_DefinirEtat(uint8_t etat)
 {
+    /* Pendant un arrêt verrouillé, seul « défaut » peut remplacer
+     * « arrêt verrouillé ». Le réarmement remet « prêt ». */
+    if (arret_verrouille && etat != HEARTBEAT_DEFAUT)
+    {
+        return;
+    }
+
     etat_carte = etat;
+}
+
+void CanEsa_DeclencherArret(uint8_t motif, uint8_t source, uint8_t detail)
+{
+    CanTrame trame = {0};
+
+    trame.id = CAN_ID_ARRET;
+    trame.dlc = 3;
+    trame.donnees[0] = motif;
+    trame.donnees[1] = source;
+    trame.donnees[2] = detail;
+
+    CanEsa_Envoyer(trame.id, trame.donnees, trame.dlc);
+
+    /* La carte ne reçoit pas sa propre trame : on la distribue ici pour que
+     * ses tâches s'arrêtent comme les autres cartes. */
+    Distribuer(&trame);
+}
+
+uint8_t CanEsa_ArretVerrouille(void)
+{
+    return arret_verrouille;
 }
 
 uint8_t CanEsa_LireEtat(void)

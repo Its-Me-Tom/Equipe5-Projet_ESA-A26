@@ -57,9 +57,10 @@ bool LED_DefinirCouleurPlace(uint8_t place, uint8_t rouge, uint8_t vert, uint8_t
 bool RGB_DefinirCouleur(uint8_t rouge, uint8_t vert, uint8_t bleu);
 
 /* Arrêt prioritaire : DEL de places en jaune clignotant, consignes gardées.
- * Appelées par T07_TraiterTrameCan() (ARRET_* et REARMEMENT_CMD); la
- * partie commune peut aussi les appeler pour un arrêt local de la carte,
- * car une carte ne reçoit pas ses propres trames ARRET_*. */
+ * T07_SignalerArret() : appelée par T07_TraiterTrameCan() à toute trame
+ *   ARRET_* (aussi celles de la carte, via CanEsa_DeclencherArret()).
+ * T07_LeverArret() : branchée dans rearmements[] de can_esa.c, appelée
+ *   quand le réarmement est accepté. */
 void T07_SignalerArret(void);
 void T07_LeverArret(void);
 uint8_t T07_ArretActif(void);

@@ -534,17 +534,15 @@ uint8_t T07_TraiterTrameCan(const CanTrame *trame)
             return 1;
 
 #if T07_JAUNE_SUR_ARRET
-        /* T07 regarde seulement passer ces trames : retourne 0 pour que la
-         * partie commune et les autres tâches les reçoivent aussi. */
+        /* T07 regarde seulement passer ces trames : retourne 0 pour que les
+         * autres tâches les reçoivent aussi. Le retour des couleurs se fait
+         * par T07_LeverArret(), appelée par can_esa.c quand le réarmement
+         * est accepté. */
         case ARRET_HAUT:
         case ARRET_BAS:
         case ARRET_BORNE:
         case ARRET_RPI:
             T07_SignalerArret();
-            return 0;
-
-        case REARMEMENT_CMD:
-            T07_LeverArret();
             return 0;
 #endif
 
