@@ -26,13 +26,20 @@ from models.heartbeat_rpi import HeartbeatRPi
 from models.stationnement import Stationnement
 from models.t02_fichier_comptes import FichierComptes
 from models.t02_gestion_comptes import GestionComptes
+from models.t03_selection_emplacement import GestionSelection
 from models.t04_gestion_transactions import GestionTransactions
+from models.t05_impression import GestionImpression
 from models.t07_gestion_eclairage import GestionEclairage
+from models.t11_gestion_depot import GestionDepot
 from models.t12_gestion_retrait import GestionRetrait
 from models.t13_supervision_mqtt import SupervisionMQTT
 from network.mqtt_client import MqttClient
 from simulation.doublures import DepotSimule, RecepteurIRSimule
-from simulation.faux_stm32 import FauxStm32
+
+try:
+    from simulation.faux_stm32 import FauxStm32
+except ImportError:        # fichier absent : seulement utile en simulation CAN
+    FauxStm32 = None
 
 
 class ServiceRPi:
@@ -77,6 +84,21 @@ class ServiceRPi:
             self.comptes, dossier / "transactions.csv", self.horloge
         )
 
+        # --- T05 : impression du billet (commande CAN vers la Borne) ---
+        self.impression = GestionImpression(self.can, self.horloge, self.journaliser)
+
+        # --- T11 : dépôt (transaction de dépôt, aucun paiement) ---
+        self.gestion_depot = GestionDepot(
+            self.stationnement, self.transactions, self.horloge, self.journaliser
+        )
+
+        # --- T03 : sélection d'une place -> réservation, billet, dépôt ---
+        self.selection = GestionSelection(
+            self.stationnement, self.transactions, self.impression,
+            self.journaliser, depot=self.gestion_depot,
+        )
+        self.impression.a_la_fin = self.selection.billet_termine
+
         # --- T07 : DEL et éclairage ---
         self.eclairage = GestionEclairage(self.can, self.stationnement, self.horloge, self.journaliser)
 
@@ -110,6 +132,7 @@ class ServiceRPi:
         self.receveurs_can = [
             self.recepteur_ir.traiter_trame_can,     # T06 (doublure)
             self.retrait.traiter_reponse_can,        # T12
+            self.impression.traiter_reponse_can,     # T05 (accusés du billet)
             self._transmettre_a_eclairage,           # T07
             self.supervision.traiter_trame_can,      # T13
         ]
@@ -123,6 +146,7 @@ class ServiceRPi:
         # Fonctions appelées à CHAQUE tour de boucle
         self.taches_boucle = [
             self.retrait.mettre_a_jour,              # T12
+            self.impression.mettre_a_jour,           # T05 (délai des accusés)
             self.eclairage.mettre_a_jour,            # T07
             self.supervision.mettre_a_jour,          # T13
             self.heartbeat.mettre_a_jour,            # commun
@@ -139,7 +163,9 @@ class ServiceRPi:
 
     def demarrer(self):
         """Ouvre les interfaces et synchronise les états."""
-        if self.can.simulate or self._fonctions_reelles is not None:
+        if (self.can.simulate or self._fonctions_reelles is not None) and FauxStm32 is None:
+            self.journaliser("CAN : simulation/faux_stm32.py introuvable, faux STM32 désactivé")
+        elif self.can.simulate or self._fonctions_reelles is not None:
             self.faux_stm32 = FauxStm32(
                 self.horloge,
                 bus_reel=not self.can.simulate,
@@ -309,6 +335,14 @@ class ServiceRPi:
     def journaliser(self, texte: str):
         self.journal.append(texte)
 
+    def selectionner_emplacement(self, numero: int):
+        """L'utilisateur touche un emplacement : réservation, billet (CAN), dépôt."""
+        self.selection.selectionner(numero)
+
+    def terminer_selection(self):
+        """L'écran a fini d'afficher le billet : retour au repos."""
+        self.selection.terminer()
+
     def simuler_carte(self, texte_carte: str):
         """Simulation : présente une carte au lecteur."""
         self.lecteur.simuler_carte(texte_vers_carte(texte_carte))
@@ -371,6 +405,10 @@ class ServiceRPi:
             "secondes_restantes": retrait.secondes_restantes(),
             "tarif": config.TARIF_CENTS_PAR_MINUTE,
             "delai_paiement": config.DELAI_PAIEMENT_S,
+            "etat_selection": self.selection.etat,
+            "message_selection": self.selection.message,
+            "transaction_selection": self.selection.transaction_id,
+            "place_selection": self.selection.place,
             "places": dict(self.stationnement.etats_places),
             "presences": dict(self.stationnement.presence_places),
             "rampe": self.stationnement.presence_rampe,

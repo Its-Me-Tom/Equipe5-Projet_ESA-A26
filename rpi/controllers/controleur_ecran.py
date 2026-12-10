@@ -16,6 +16,7 @@ Pages de mes tâches ajoutées à son écran :
     "t04_tarification"  coût affiché avant la confirmation
     "t04_paiement"      montant figé, délai et résultat du paiement RFID
     "t12_suivi"         retrait en cours, refus ou fin
+    "t03_billet"        impression du billet (CAN), dépôt effectué ou refus
 
 Données données à l'écran :
     - états des 14 places          -> page_parking.definir_etats()
@@ -31,9 +32,11 @@ import config
 from controllers.service_rpi import ServiceRPi
 from controllers.service_worker import ServiceWorker
 from models import stationnement
+from models import t03_selection_emplacement as selection_etats
 from models import t12_gestion_retrait as etats
 # Code de David : seulement lu (constantes des états de PageParking)
 from views.page_parking import LIBRE, MAINTENANCE, OCCUPE, RESERVE
+from views.t03_page_billet import PageBillet
 from views.t04_pages_paiement_completes import PagePaiement, PageTarification
 from views.t12_pages_retrait import PageSuiviRetrait
 
@@ -70,10 +73,14 @@ class ControleurEcran:
         self.page_affichee = "accueil"    # page que l'écran devrait montrer
 
         self._etat_precedent = etats.INACTIF
+        self._selection_precedente = selection_etats.INACTIF
         self._numero_envoye = False      # attend la réponse à un numéro saisi
         self._places_affichees = None
 
         self._ajouter_pages()
+
+        # Toucher un emplacement : réservation + billet (CAN) + dépôt, sans paiement
+        page_parking.emplacement_choisi.connect(self.selectionner_emplacement)
 
         self._minuterie_accueil = QTimer()
         self._minuterie_accueil.setSingleShot(True)
@@ -98,16 +105,19 @@ class ControleurEcran:
         self.page_tarification = PageTarification()
         self.page_paiement = PagePaiement()
         self.page_suivi = PageSuiviRetrait()
+        self.page_billet = PageBillet()
 
         self.interface.enregistrer_page("t04_tarification", self.page_tarification)
         self.interface.enregistrer_page("t04_paiement", self.page_paiement)
         self.interface.enregistrer_page("t12_suivi", self.page_suivi)
+        self.interface.enregistrer_page("t03_billet", self.page_billet)
 
         self.page_tarification.confirmer_clique.connect(self.confirmer_retrait)
         self.page_tarification.annuler_clique.connect(self.annuler_retrait)
         self.page_paiement.annuler_clique.connect(self.annuler_retrait)
         self.page_suivi.accueil_clique.connect(self._retour_accueil)
         self.page_suivi.reessayer_clique.connect(self._ouvrir_saisie)
+        self.page_billet.bouton_clique.connect(self._fin_billet)
 
     def shutdown(self):
         """Arrête le thread du service avant de fermer l'application."""
@@ -132,6 +142,17 @@ class ControleurEcran:
         self._minuterie_accueil.stop()
         self._afficher("accueil")
 
+    def selectionner_emplacement(self, numero: int):
+        if self.service is not None:
+            self.service.demander(self.service.selectionner_emplacement, numero)
+
+    def _fin_billet(self):
+        """Bouton de la page du billet : retour au repos, puis à l'accueil ou au choix."""
+        refus = self._selection_precedente == selection_etats.ECHEC
+        if self.service is not None:
+            self.service.demander(self.service.terminer_selection)
+        self._afficher("reservation" if refus else "accueil")
+
     def demander_retrait(self, numero: int):
         if self.service is None:
             return
@@ -154,6 +175,7 @@ class ControleurEcran:
         self._donner_donnees_ecran(instantane)
         self._verifier_reponse_numero(instantane)
         self._suivre_retrait(instantane)
+        self._suivre_selection(instantane)
 
     def _donner_donnees_ecran(self, instantane: dict):
         """Données attendues par les pages de l'écran (seulement si elles changent)."""
@@ -194,6 +216,7 @@ class ControleurEcran:
 
             # Pas de mise en veille pendant un retrait (sauf en défaut)
             active = etat not in (etats.INACTIF, etats.DEFAUT)
+            active = active or self._selection_precedente in (selection_etats.IMPRESSION, selection_etats.DEPOT)
             self.interface.definir_transaction_active(active)
 
             if etat == etats.DEMANDE:
@@ -229,6 +252,28 @@ class ControleurEcran:
 
         elif etat == etats.DEFAUT:
             self.page_suivi.afficher("Borne en défaut", message, accueil=True)
+
+    def _suivre_selection(self, instantane: dict):
+        """Affiche la page du billet selon l'état de T03 (une seule fois par état)."""
+        etat = instantane["etat_selection"]
+        message = instantane["message_selection"]
+
+        if etat != self._selection_precedente:
+            self._selection_precedente = etat
+            retrait_actif = self._etat_precedent not in (etats.INACTIF, etats.DEFAUT)
+            self.interface.definir_transaction_active(
+                retrait_actif or etat in (selection_etats.IMPRESSION, selection_etats.DEPOT)
+            )
+
+            if etat != selection_etats.INACTIF:
+                self._afficher("t03_billet")
+
+        if etat == selection_etats.IMPRESSION:
+            self.page_billet.afficher("Impression du billet", message)
+        elif etat == selection_etats.DEPOT:
+            self.page_billet.afficher("Billet imprimé", message, "Terminer")
+        elif etat == selection_etats.ECHEC:
+            self.page_billet.afficher("Réservation impossible", message, "Choisir une autre place")
 
     def afficher_erreur_service(self, erreur: str):
         QMessageBox.critical(self.interface, "Erreur du service", erreur)

@@ -83,8 +83,12 @@ class GestionTransactions:
     # Création et début de facturation
     # ------------------------------------------------------------------
 
-    def creer_transaction(self, place: str, identifiant_rfid: int) -> int:
+    def creer_transaction(self, place: str, identifiant_rfid: int | None = None) -> int:
         """Crée une transaction et retourne son numéro unique.
+
+        Le dépôt ne coûte rien : aucune carte n'est nécessaire à ce moment
+        (identifiant_rfid=None -> colonne rfid_initial vide). La carte ne sert
+        qu'au paiement, au retrait.
 
         Lève PlaceInvalide si la place n'existe pas.
         """
@@ -101,7 +105,7 @@ class GestionTransactions:
         self._transactions[numero] = {
             "id": numero,
             "place": place,
-            "rfid_initial": carte_vers_texte(identifiant_rfid),
+            "rfid_initial": "" if identifiant_rfid is None else carte_vers_texte(identifiant_rfid),
             "etat": CREEE,
             "debut_facturation": None,
             "montant_fige": None,

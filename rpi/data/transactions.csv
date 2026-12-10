@@ -1,0 +1,5 @@
+id,place,rfid_initial,etat,debut_facturation,montant_fige,rfid_paiement,fin,erreur
+1,E2.4,,ANNULEE,,,,,
+2,E1.4,,EN_STATIONNEMENT,1796943679.389097,,,,
+3,E2.5,,EN_STATIONNEMENT,1796943702.7116427,,,,
+4,E2.4,,EN_STATIONNEMENT,1796943745.4927046,,,,

@@ -21,10 +21,11 @@ ECHEC = "ECHEC"              # sélection refusée ou impression échouée
 
 
 class GestionSelection:
-    def __init__(self, stationnement, transactions, impression, journal=None):
+    def __init__(self, stationnement, transactions, impression, journal=None, depot=None):
         self.stationnement = stationnement
         self.transactions = transactions      # GestionTransactions (T04)
         self.impression = impression          # GestionImpression (T05)
+        self.depot = depot                    # GestionDepot (T11), dépôt sans paiement
         self.journal = journal or (lambda texte: None)
 
         self.etat = INACTIF
@@ -90,18 +91,20 @@ class GestionSelection:
         self.lancer_sequence_depot(transaction_id, self.place)
 
     def lancer_sequence_depot(self, transaction_id: int, place: str):
-        """Lance la séquence de dépôt (T03 + T11) — PAS ENCORE ÉCRITE.
+        """Billet imprimé : T11 effectue la transaction de dépôt (aucun paiement).
 
-        À brancher ici quand la séquence existera. Exemple d'appel prévu :
-
-            # self.sequence_depot.demarrer(transaction_id, place)
-
-        La séquence devra, une fois le véhicule rangé (IR de la place présent) :
-            # self.transactions.confirmer_rangement(transaction_id, horloge.maintenant())
-            # self.stationnement.etats_places[place] = etats.PLACE_OCCUPEE
-        (c'est ce que fait la doublure simulation/doublures.py : DepotSimule).
+        T11 confirme le rangement (début de la facturation, T04) et passe la
+        place à OCCUPE. Sans T11 branché, le dépôt reste à faire (journal seulement).
         """
-        self.journal(f"T03 : séquence de dépôt à lancer (transaction {transaction_id:06d}, place {place})")
+        if self.depot is None:
+            self.journal(f"T03 : séquence de dépôt à lancer (transaction {transaction_id:06d}, place {place})")
+            return
+
+        if self.depot.effectuer_depot(transaction_id, place):
+            self.message = f"Billet {transaction_id:06d} imprimé : dépôt effectué à la place {place}"
+        else:
+            self.etat = ECHEC
+            self.message = f"Dépôt impossible : {self.depot.derniere_erreur}"
 
     def terminer(self):
         """L'écran a fini d'afficher le résultat : retour à l'état de repos."""
