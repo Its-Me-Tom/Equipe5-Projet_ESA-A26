@@ -1,7 +1,8 @@
 """Heartbeat CAN du Raspberry Pi (HEARTBEAT_RPI, 0x040, toutes les 500 ms).
 
 COMMUN, fait « au cas où » : si un coéquipier l'émet déjà, mettre
-config.HEARTBEAT_ACTIF à False.
+config.HEARTBEAT_SERVICE_RPI à False (c'est le cas dans main.py : le
+ServiceCan de David l'émet).
 """
 
 import config
@@ -23,7 +24,7 @@ class HeartbeatRPi:
 
     def mettre_a_jour(self) -> None:
         """Envoie la trame si la période est écoulée. Ne bloque jamais."""
-        if not config.HEARTBEAT_ACTIF:
+        if not (config.HEARTBEAT_ACTIF and config.HEARTBEAT_SERVICE_RPI):
             return
 
         maintenant = self.horloge.monotone()

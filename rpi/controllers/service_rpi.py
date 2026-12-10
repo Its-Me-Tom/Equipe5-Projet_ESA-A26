@@ -48,6 +48,7 @@ class ServiceRPi:
     def __init__(self, horloge=None, dossier_donnees=None, simuler_rfid=None,
                  simuler_can=None, simuler_mqtt=None, fonctions_reelles=None):
         self.horloge = horloge or Horloge()
+        self._prochain_essai_can = 0.0
         dossier = dossier_donnees or config.DOSSIER_DONNEES
 
         self.journal = []                # lignes affichées par l'interface
@@ -214,6 +215,7 @@ class ServiceRPi:
             self.faux_stm32.mettre_a_jour()
 
         # 3) Trames CAN reçues : chaque module prend celles qui le concernent
+        self._reconnecter_can()
         message = self.can.receive()
 
         while message is not None:
@@ -288,6 +290,21 @@ class ServiceRPi:
         sa demande ici et executer_tour() l'exécute au prochain tour.
         """
         self._actions.put((fonction, arguments))
+
+    def _reconnecter_can(self):
+        """Bus CAN fermé (can0 pas encore allumé, ou tombé) : réessaie
+        toutes les DELAI_RECONNEXION_CAN_S secondes, puis resynchronise."""
+        if self.can.is_connected() or self.can.simulate:
+            return
+
+        maintenant = self.horloge.monotone()
+        if maintenant < self._prochain_essai_can:
+            return
+        self._prochain_essai_can = maintenant + config.DELAI_RECONNEXION_CAN_S
+
+        if self.can.connect():
+            self.journaliser("CAN : bus ouvert")
+            self.can.send(proto.SYNCHRO_CMD, [0x03])
 
     def journaliser(self, texte: str):
         self.journal.append(texte)

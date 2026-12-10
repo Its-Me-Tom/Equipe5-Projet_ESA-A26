@@ -1,29 +1,27 @@
-"""Prépare le branchement du service du Raspberry Pi (T02, T04, T07, T12,
-T13) sur l'écran officiel de David (InterfacePrincipale, PageParking et
-PageRetrait de T01/T03).
+"""Branche le service du Raspberry Pi (T02, T04, T07, T12, T13) sur l'écran
+officiel de David (InterfacePrincipale, PageParking et PageRetrait de
+T01/T03).
 
-Ce fichier lit le code de David (imports) mais N'APPELLE PAS son écran :
-chaque appel vers son écran est en commentaire, marqué « # ÉCRAN DAVID : ».
-Pour brancher, décommenter ces lignes. main.py ne l'utilise pas encore.
+Créé dans main.py, après les pages de David :
 
-Pages de mes tâches à ajouter à son écran :
+    controleur = ControleurEcran(interface, page_parking, page_retrait)
+    app.aboutToQuit.connect(controleur.shutdown)
 
-    "t12_numero"        numéro de transaction (de secours : la PageRetrait de
-                        David a maintenant sa propre saisie du code)
+Il ne modifie pas le code de David : il utilise seulement les fonctions
+que son écran offre (enregistrer_page, afficher_page, definir_etats,
+definir_transaction_active, signal retrait_demande).
+
+Pages de mes tâches ajoutées à son écran :
+
     "t04_tarification"  coût affiché avant la confirmation
     "t04_paiement"      montant figé, délai et résultat du paiement RFID
     "t12_suivi"         retrait en cours, refus ou fin
 
-Et il donne à l'écran les données qu'il attend :
+Données données à l'écran :
     - états des 14 places          -> page_parking.definir_etats()
-    - bus CAN ouvert ou non         -> page_accueil.definir_can_disponible()
     - transaction en cours ou non   -> interface.definir_transaction_active()
 
-Utilisation prévue, à l'intégration (après la création des pages de David,
-dans main.py) :
-
-    # controleur = ControleurEcran(interface, page_parking, page_retrait)
-    # app.aboutToQuit.connect(controleur.shutdown)
+Le voyant CAN de l'accueil reste géré par le ServiceCan de David.
 """
 
 from PyQt6.QtCore import QTimer
@@ -37,7 +35,7 @@ from models import t12_gestion_retrait as etats
 # Code de David : seulement lu (constantes des états de PageParking)
 from views.page_parking import LIBRE, MAINTENANCE, OCCUPE, RESERVE
 from views.t04_pages_paiement_completes import PagePaiement, PageTarification
-from views.t12_pages_retrait import PageNumeroTransaction, PageSuiviRetrait
+from views.t12_pages_retrait import PageSuiviRetrait
 
 # État logique d'une place -> état de PageParking. L'écran n'a pas d'état
 # « défaut » : la place est montrée en maintenance (non disponible).
@@ -62,7 +60,7 @@ RETOUR_ACCUEIL_MS = 10000    # la page de fin revient seule à l'accueil
 
 
 class ControleurEcran:
-    """Relie l'écran officiel au service, sans modifier l'écran."""
+    """Relie l'écran officiel au service, sans modifier le code de l'écran."""
 
     def __init__(self, interface, page_parking, page_retrait):
         self.interface = interface
@@ -74,7 +72,6 @@ class ControleurEcran:
         self._etat_precedent = etats.INACTIF
         self._numero_envoye = False      # attend la réponse à un numéro saisi
         self._places_affichees = None
-        self._can_affiche = None
 
         self._ajouter_pages()
 
@@ -83,7 +80,7 @@ class ControleurEcran:
         self._minuterie_accueil.timeout.connect(self._retour_accueil)
 
         # PageRetrait de David émet le code à 6 chiffres saisi (texte)
-        # ÉCRAN DAVID : page_retrait.retrait_demande.connect(lambda code: self.demander_retrait(int(code)))
+        page_retrait.retrait_demande.connect(lambda code: self.demander_retrait(int(code)))
 
         try:
             self.service = ServiceRPi()
@@ -98,18 +95,14 @@ class ControleurEcran:
         self.worker.start()
 
     def _ajouter_pages(self):
-        self.page_numero = PageNumeroTransaction()
         self.page_tarification = PageTarification()
         self.page_paiement = PagePaiement()
         self.page_suivi = PageSuiviRetrait()
 
-        # ÉCRAN DAVID : self.interface.enregistrer_page("t12_numero", self.page_numero)
-        # ÉCRAN DAVID : self.interface.enregistrer_page("t04_tarification", self.page_tarification)
-        # ÉCRAN DAVID : self.interface.enregistrer_page("t04_paiement", self.page_paiement)
-        # ÉCRAN DAVID : self.interface.enregistrer_page("t12_suivi", self.page_suivi)
+        self.interface.enregistrer_page("t04_tarification", self.page_tarification)
+        self.interface.enregistrer_page("t04_paiement", self.page_paiement)
+        self.interface.enregistrer_page("t12_suivi", self.page_suivi)
 
-        self.page_numero.numero_saisi.connect(self.demander_retrait)
-        self.page_numero.annuler_clique.connect(self._retour_accueil)
         self.page_tarification.confirmer_clique.connect(self.confirmer_retrait)
         self.page_tarification.annuler_clique.connect(self.annuler_retrait)
         self.page_paiement.annuler_clique.connect(self.annuler_retrait)
@@ -129,11 +122,11 @@ class ControleurEcran:
     def _afficher(self, nom_page: str):
         """Change la page de l'écran de David."""
         self.page_affichee = nom_page
-        # ÉCRAN DAVID : self.interface.afficher_page(nom_page)
+        self.interface.afficher_page(nom_page)
 
     def _ouvrir_saisie(self):
         self._minuterie_accueil.stop()
-        self._afficher("t12_numero")
+        self._afficher("retrait")        # saisie du code de David
 
     def _retour_accueil(self):
         self._minuterie_accueil.stop()
@@ -170,12 +163,7 @@ class ControleurEcran:
         }
         if places != self._places_affichees:
             self._places_affichees = places
-            # ÉCRAN DAVID : self.page_parking.definir_etats(places)
-
-        can = instantane["can_connecte"]
-        if can != self._can_affiche:
-            self._can_affiche = can
-            # ÉCRAN DAVID : self.interface.page_accueil.definir_can_disponible(can)
+            self.page_parking.definir_etats(places)
 
     def _verifier_reponse_numero(self, instantane: dict):
         """Numéro refusé : T12 reste INACTIF et écrit la raison au journal."""
@@ -206,7 +194,7 @@ class ControleurEcran:
 
             # Pas de mise en veille pendant un retrait (sauf en défaut)
             active = etat not in (etats.INACTIF, etats.DEFAUT)
-            # ÉCRAN DAVID : self.interface.definir_transaction_active(active)
+            self.interface.definir_transaction_active(active)
 
             if etat == etats.DEMANDE:
                 self._afficher("t04_tarification")

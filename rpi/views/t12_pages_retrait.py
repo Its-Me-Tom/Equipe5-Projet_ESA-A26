@@ -1,8 +1,8 @@
 """T12 — Pages du retrait pour l'écran officiel (InterfacePrincipale de T01).
 
-    PageNumeroTransaction : clavier du numéro de transaction (PageSaisieBillet
-                            de T04) avec un bouton pour revenir à l'accueil
-    PageSuiviRetrait      : déroulement du retrait, refus ou fin
+    PageSuiviRetrait : déroulement du retrait, refus ou fin
+
+Le numéro de transaction est saisi dans la PageRetrait de David.
 
 Ce sont des QWidget autonomes. Ils ne décident rien : le texte vient de
 GestionRetrait par controllers/controleur_ecran.py.
@@ -16,30 +16,8 @@ from views.t04_pages_paiement_completes import (
     STYLE_BOUTON_PRINCIPAL,
     STYLE_TEXTE,
     STYLE_TITRE,
-    PageSaisieBillet,
     _etiquette_centree,
 )
-
-
-class PageNumeroTransaction(QWidget):
-    """Saisie du numéro de transaction à six chiffres."""
-
-    numero_saisi = pyqtSignal(int)
-    annuler_clique = pyqtSignal()
-
-    def __init__(self):
-        super().__init__()
-
-        disposition = QVBoxLayout(self)
-
-        self.clavier = PageSaisieBillet()
-        self.clavier.numero_saisi.connect(self.numero_saisi.emit)
-        disposition.addWidget(self.clavier, stretch=1)
-
-        self.bouton_annuler = QPushButton("Annuler")
-        self.bouton_annuler.setStyleSheet(STYLE_BOUTON_ANNULER)
-        self.bouton_annuler.clicked.connect(self.annuler_clique.emit)
-        disposition.addWidget(self.bouton_annuler)
 
 
 class PageSuiviRetrait(QWidget):

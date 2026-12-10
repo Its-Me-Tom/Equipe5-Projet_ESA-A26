@@ -1,20 +1,13 @@
 """T04 — Pages de tarification et de paiement, version complète pour
 l'écran tactile (1024 × 600).
 
-PAS ENCORE UTILISÉE par main.py. Pour l'essayer seule :
+Utilisée par controllers/controleur_ecran.py (pages "t04_tarification" et
+"t04_paiement" de l'écran officiel). Pour l'essayer seule :
 
     python -m views.t04_pages_paiement_completes
 
-Pour l'utiliser à la place de la version simple, changer UNE ligne dans
-views/main_window.py :
-
-    from views.t04_pages_paiement import PagePaiement, PageTarification
-    devient
-    from views.t04_pages_paiement_completes import PagePaiement, PageTarification
-
-Les classes ont les mêmes noms, signaux et méthodes que la version simple.
-En plus : gros boutons tactiles, décompte coloré, et PageSaisieBillet, un
-clavier numérique pour saisir le numéro de transaction à six chiffres.
+Gros boutons tactiles, décompte coloré, et PageSaisieBillet, un clavier
+numérique pour saisir le numéro de transaction à six chiffres.
 """
 
 import sys

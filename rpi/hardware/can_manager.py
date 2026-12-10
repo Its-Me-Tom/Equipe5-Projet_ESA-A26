@@ -40,7 +40,10 @@ class CanManager:
     def disconnect(self):
         """Ferme le bus."""
         if self.bus is not None:
-            self.bus.shutdown()
+            try:
+                self.bus.shutdown()
+            except Exception:
+                pass
             self.bus = None
 
     def is_connected(self) -> bool:
@@ -66,7 +69,7 @@ class CanManager:
             self.bus.send(message)
             return True
 
-        except can.CanError as error:
+        except (can.CanError, OSError) as error:
             self.last_error = str(error)
             return False
 
@@ -78,4 +81,10 @@ class CanManager:
         if self.bus is None:
             return None
 
-        return self.bus.recv(timeout=0)
+        try:
+            return self.bus.recv(timeout=0)
+
+        except (can.CanError, OSError) as error:   # can0 tombé
+            self.last_error = str(error)
+            self.disconnect()
+            return None

@@ -89,6 +89,13 @@ DELAI_RAMPE_S = 15.0             # arrivée du véhicule devant la barrière
 HEARTBEAT_ACTIF = True
 PERIODE_HEARTBEAT_S = 0.5
 
+# Heartbeat émis aussi par ServiceRPi (T02-T13). False : dans main.py, le
+# ServiceCan de David l'émet déjà, une seule source pour 0x040.
+HEARTBEAT_SERVICE_RPI = False
+
+# Nouvel essai d'ouverture du bus CAN par ServiceRPi s'il est fermé
+DELAI_RECONNEXION_CAN_S = 2.0
+
 # Contenu de la trame ARRET_RPI (0x004)
 ARRET_MOTIF = 0x01               # DB0 : 0x01 = arrêt logiciel
 ARRET_SOURCE = 6                 # DB1 : 6 = RPi

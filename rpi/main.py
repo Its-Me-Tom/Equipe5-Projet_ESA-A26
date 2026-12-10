@@ -14,6 +14,7 @@ from views.main_interface import InterfacePrincipale
 from views.page_parking import PageParking
 from views.pages_annexes import PageMoteur, PageRetrait, creer_page_test
 from controllers.service_can import ServiceCan
+from controllers.controleur_ecran import ControleurEcran
 
 
 def main():
@@ -45,6 +46,10 @@ def main():
     service_can.trame_recue.connect(interface.traiter_trame_can)  # luminosité
     app.aboutToQuit.connect(service_can.arreter)
     service_can.demarrer()
+
+    # Service de Tom (T02, T04, T07, T12, T13) branché sur l'écran
+    controleur = ControleurEcran(interface, page_parking, page_retrait)
+    app.aboutToQuit.connect(controleur.shutdown)
 
     # Points d'intégration futurs :
     #   page_parking.definir_etats({1: OCCUPE, 2: RESERVE, ...})   (voir page_parking.py)
