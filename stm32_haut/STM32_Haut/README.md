@@ -19,12 +19,19 @@ STM32_Xxx/
 │   │   ├── protocole_can.h     Identifiants du protocole CAN v1.6
 │   │   └── can_esa.c/.h        Gestionnaire CAN unique, heartbeat
 │   └── Taches/                 UN DOSSIER PAR TÂCHE
-│       └── T07_Eclairage/      T07, Tom : DEL des places et éclairage
-│           └── t07_eclairage.c/.h
+│       ├── T07_Eclairage/      T07, Tom : DEL des places et éclairage
+│       │   └── t07_eclairage.c/.h
+│       └── T08_T10_Mecanique/  T08-T10, Sam : élévation, rotation, bras
+│           ├── t08_t10_mecanique.c/.h   point d'entrée (Init, Task, CAN)
+│           └── Moteur_Step, Module_ASC, Module_ROT, Drive_DC,
+│               Detecteur_Etage, Types_Communs   (code de Sam)
 └── Drivers/
     ├── BSP/                    PILOTES DE MATÉRIEL (un dossier par composant)
-    │   └── APA102/             T07, Tom : barre de 15 DEL APA102
-    │       └── apa102.c/.h
+    │   ├── APA102/             T07, Tom : barre de 15 DEL APA102
+    │   │   └── apa102.c/.h
+    │   ├── ClickBoard_IO_MUX/  ClickBoard PCB-04 (pilotes du cours)
+    │   ├── TCA6416A/           expandeur d'E/S de la ClickBoard
+    │   └── MCP3423/            ADC de la ClickBoard
     ├── CMSIS/                  ST, ne pas modifier
     └── STM32F4xx_HAL_Driver/   ST, ne pas modifier
 ```
@@ -78,3 +85,22 @@ interruption, pas de `HAL_Delay()` dans la boucle principale.
   couleurs rétablies quand le réarmement est accepté.
 - DEL de la Discovery (sauf sur le Haut) : vert = heartbeat,
   orange = RPi présent, rouge = erreur CAN.
+
+## T08-T10 en bref (Sam, STM32 Haut)
+
+- Code de la branche `sam` copié tel quel dans `Core/Taches/T08_T10_Mecanique`.
+  `t08_t10_mecanique.c` reprend l'initialisation et la boucle de son `main.c`.
+- Actif seulement sur le Haut (`T08_T10_ACTIF`). Sur le Bas et la Borne,
+  le code est compilé mais ne fait rien.
+- Broches : élévation PD12 STEP / PD13 DIR; rotation PC4 STEP / PB0 DIR;
+  bras PD14 DIR / PD15 ENABLE; ClickBoard des détecteurs d'étage sur I2C3
+  (PA8 SCL, PC9 SDA, mikroBUS 1).
+- I2C3 est dans le `.ioc` (fichiers `i2c.c/.h`), commun aux trois cartes :
+  le Bas en aura besoin pour sa ClickBoard des IR.
+- Toute trame `ARRET_*` coupe les trois moteurs.
+- Sans ClickBoard, la carte démarre quand même : l'élévation refuse
+  simplement tout mouvement.
+- `T08_T10_TEST_BOUTON = 1` : essai de Sam sans CAN, le bouton bleu
+  déploie puis retracte le bras.
+- Reste à faire : réception de `ELEVATION_CMD`, `ROTATION_CMD`, `BRAS_CMD`
+  et réponses `*_ETAT` (voir l'en-tête de `t08_t10_mecanique.c`).
