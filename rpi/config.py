@@ -233,6 +233,11 @@ COULEURS_DEL = {
 # occupée/rouge, place vide = libre/vert). Réservée, maintenance et défaut
 # ne changent pas. Le PC (T13) reçoit l'état logique ET la présence IR.
 DEL_SUIT_IR = True
+
+# Borne hors service (commande « Mettre hors service » de l'app PC) : les DEL
+# des 14 places (les deux étages) clignotent en jaune jusqu'à « Remettre en
+# service ». False = les DEL gardent la couleur de chaque place.
+DEL_JAUNE_HORS_SERVICE = True
 ECRAN_SUIT_IR = True
 
 # Correction des IR faite par le RPi sur le vrai bus, sans reflasher le Bas.

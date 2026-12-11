@@ -219,7 +219,11 @@ class GestionEclairage:
         """État montré par la DEL (config.DEL_SUIT_IR : état matériel prioritaire).
 
         Place LIBRE ou OCCUPÉE avec un IR fiable : la DEL suit l'IR.
+        Borne hors service : toutes les places en jaune clignotant.
         """
+        if config.DEL_JAUNE_HORS_SERVICE and self.stationnement.etat_service in (
+                etats.HORS_SERVICE, etats.MISE_HORS_SERVICE):
+            return etats.PLACE_DEFAUT
         if not config.DEL_SUIT_IR:
             return etat
         return etats.etat_selon_ir(etat, self.stationnement.presence_places.get(place))
