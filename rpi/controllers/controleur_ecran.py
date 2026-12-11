@@ -172,18 +172,30 @@ class ControleurEcran:
     # ------------------------------------------------------------------
 
     def afficher_instantane(self, instantane: dict):
+        # Journal du service dans le terminal (IR, billet, dépôt, retrait, défauts)
+        for ligne in instantane["journal"]:
+            print(ligne, flush=True)
+
         self._donner_donnees_ecran(instantane)
         self._verifier_reponse_numero(instantane)
         self._suivre_retrait(instantane)
         self._suivre_selection(instantane)
 
     def _donner_donnees_ecran(self, instantane: dict):
-        """Données attendues par les pages de l'écran (seulement si elles changent)."""
+        """Données attendues par les pages de l'écran (seulement si elles changent).
+
+        La page de test de David change l'état des boutons à l'écran seulement
+        (ni DEL, ni service) : quand la page des places est affichée et ne
+        montre pas les vrais états, ils sont remis.
+        """
         places = {
             config.PLACES[nom]["numero"]: ETATS_ECRAN.get(etat, MAINTENANCE)
             for nom, etat in instantane["places"].items()
         }
-        if places != self._places_affichees:
+        ecran_different = self.page_parking.isVisible() and any(
+            self.page_parking.etat(numero) != etat for numero, etat in places.items()
+        )
+        if places != self._places_affichees or ecran_different:
             self._places_affichees = places
             self.page_parking.definir_etats(places)
 

@@ -239,6 +239,8 @@ class EtatsIR:
         nom = self._noms.get(indice)
 
         if nom is not None:
+            if valeur is not None:          # « inconnu » est déjà écrit par _rendre_inconnu
+                self.journal(f"T06 : IR {nom} {'présent' if valeur else 'absent'}")
             self.stationnement.presence_places[nom] = valeur
             self._prevenir(nom, valeur)
 
@@ -247,6 +249,8 @@ class EtatsIR:
             return
 
         self.rampe = valeur
+        if valeur is not None:
+            self.journal(f"T06 : IR rampe {'présent' if valeur else 'absent'}")
         self.stationnement.presence_rampe = valeur
         self._prevenir(RAMPE, valeur)
 
