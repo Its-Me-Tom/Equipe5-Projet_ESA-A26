@@ -20,6 +20,7 @@ from hardware import protocole_can as proto
 from hardware.can_manager import CanManager
 from hardware.t02_lecteur_rfid import LecteurRFID
 from horloge import Horloge
+from models import t03_selection_emplacement as etats_selection
 from models import t12_gestion_retrait as etats_retrait
 from models.barriere import Barriere
 from models.erreurs import ErreurFichier
@@ -321,10 +322,20 @@ class ServiceRPi:
             tache()
 
     def _mettre_a_jour_barriere(self):
-        """Ouverte pendant l'attente du véhicule au dépôt (T11) ou à la sortie (T12)."""
-        ouverte = (self.gestion_depot.attente_en_cours()
-                   or self.retrait.etat == etats_retrait.ATTENTE_DEPART)
-        self.barriere.mettre_a_jour(ouverte)
+        """Ouverte pour le dépôt affiché à l'écran (T03 + T11) ou pour la sortie (T12).
+
+        Entrée : seulement pour la transaction du billet à l'écran, tant que T11
+        attend son véhicule. Elle se ferme dès que le dépôt est confirmé ou
+        annulé, ou dès que le client appuie sur « Terminer » (T11 continue
+        d'attendre le véhicule, barrière fermée). Les dépôts repris au démarrage
+        (anciennes transactions CREEE) ne l'ouvrent pas.
+        """
+        transaction_id = self.selection.transaction_id
+        depot = (self.selection.etat == etats_selection.DEPOT
+                 and transaction_id is not None
+                 and self.gestion_depot.en_attente(transaction_id))
+        sortie = self.retrait.etat == etats_retrait.ATTENTE_DEPART
+        self.barriere.mettre_a_jour(depot or sortie)
 
     def _transmettre_a_eclairage(self, message):
         """T07 reçoit l'identifiant et les données (signature du contrat)."""

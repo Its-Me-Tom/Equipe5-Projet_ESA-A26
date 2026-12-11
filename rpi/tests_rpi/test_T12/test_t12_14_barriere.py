@@ -4,7 +4,8 @@ Essai :
     - Au démarrage du service, la barrière est fermée (BARRIERE_FERMEE_PCT).
     - Entrée : après le billet, T11 attend le véhicule sur sa place, la
       barrière s'ouvre (BARRIERE_OUVERTE_PCT); dès que l'IR de la place voit
-      le véhicule, elle se ferme.
+      le véhicule, ou dès « Terminer » à l'écran, elle se ferme.
+    - Un ancien dépôt repris au redémarrage du RPi n'ouvre pas la barrière.
     - Sortie : quand T12 attend que le client reprenne son véhicule sur la
       rampe (ATTENTE_DEPART), elle s'ouvre; dès que la rampe est libre, elle
       se ferme.
@@ -283,11 +284,31 @@ def essai_service():
         config.DUREE_MOUVEMENT_SIMULE_S = 0.3
 
         horloge = FausseHorloge()
-        service = ServiceRPi(horloge, creer_dossier_donnees(),
+        dossier = creer_dossier_donnees()
+        sequences = []          # séquences des IMPRESSION_CMD envoyées
+
+        def preparer(nouveau):
+            """Faux servomoteur et fausse imprimante de la Borne sur ce service.
+
+            Le faux STM32 du dépôt ne simule pas l'imprimante : chaque
+            IMPRESSION_CMD est notée, puis reçoit ses deux accusés dans imprimer_billet().
+            """
+            servo_neuf = FauxServo()
+            nouveau.barriere.simuler = False        # le faux servomoteur reçoit les commandes
+            nouveau.barriere._pilote = servo_neuf
+            envoyer = nouveau.can.send
+
+            def envoyer_et_noter(can_id, data):
+                if can_id == proto.IMPRESSION_CMD:
+                    sequences.append(data[0])
+                return envoyer(can_id, data)
+
+            nouveau.can.send = envoyer_et_noter
+            return servo_neuf
+
+        service = ServiceRPi(horloge, dossier,
                              simuler_rfid=True, simuler_can=True, simuler_mqtt=True)
-        servo = FauxServo()
-        service.barriere.simuler = False        # le faux servomoteur reçoit les commandes
-        service.barriere._pilote = servo
+        servo = preparer(service)
         indice = config.PLACES[PLACE]["indice_ir"]
 
         def executer(secondes: float, jusqua=None) -> bool:
@@ -300,18 +321,6 @@ def essai_service():
 
         def etat() -> str:
             return service.instantane()["barriere"]
-
-        # Fausse imprimante de la Borne : le faux STM32 du dépôt ne la simule pas.
-        # Chaque IMPRESSION_CMD reçoit ses deux accusés (« validée », « envoyée »).
-        envoyer = service.can.send
-        sequences = []
-
-        def envoyer_et_noter(can_id, data):
-            if can_id == proto.IMPRESSION_CMD:
-                sequences.append(data[0])
-            return envoyer(can_id, data)
-
-        service.can.send = envoyer_et_noter
 
         def imprimer_billet() -> bool:
             if not executer(2, jusqua=lambda: bool(sequences)):
@@ -392,6 +401,48 @@ def essai_service():
         service.faux_stm32.definir_ir_place(config.PLACES["E1.5"]["indice_ir"], True)
         depose = executer(3, jusqua=lambda: not service.gestion_depot.attente_en_cours())
         verifier("Le dépôt se termine quand même", depose, True)
+        service.terminer_selection()
+        executer(0.2)
+
+        etape("8. Bouton « Terminer » avant que le véhicule soit sur sa place")
+        servo.panne = None
+        service.barriere._prochain_essai = 0.0
+        place_terminer = "E2.2"
+        service.selectionner_emplacement(config.PLACES[place_terminer]["numero"])
+        imprimer_billet()
+        executer(5, jusqua=service.gestion_depot.attente_en_cours)
+        executer(0.2)
+        verifier("Barrière ouverte après le billet", etat(), etats_barriere.OUVERTE)
+        info("Le client appuie sur « Terminer » (véhicule pas encore détecté)")
+        service.terminer_selection()
+        executer(0.2)
+        verifier("Barrière fermée dès « Terminer »", etat(), etats_barriere.FERMEE)
+        verifier("T11 attend encore le véhicule (barrière fermée)",
+                 service.gestion_depot.attente_en_cours(), True)
+        service.faux_stm32.definir_ir_place(config.PLACES[place_terminer]["indice_ir"], True)
+        depose = executer(3, jusqua=lambda: not service.gestion_depot.attente_en_cours())
+        executer(0.2)
+        verifier("Dépôt confirmé ensuite par l'IR", depose, True)
+        verifier("Barrière toujours fermée après ce dépôt", etat(), etats_barriere.FERMEE)
+
+        etape("9. Ancien dépôt jamais terminé, repris au redémarrage du RPi")
+        place_reprise = "E1.7"
+        service.selectionner_emplacement(config.PLACES[place_reprise]["numero"])
+        imprimer_billet()
+        executer(5, jusqua=service.gestion_depot.attente_en_cours)
+        info(f"RPi arrêté pendant que T11 attend le véhicule sur {place_reprise}")
+        service.arreter()
+
+        service = ServiceRPi(horloge, dossier,
+                             simuler_rfid=True, simuler_can=True, simuler_mqtt=True)
+        servo = preparer(service)
+        service.demarrer()
+        executer(2)
+        verifier("Au redémarrage : T11 reprend l'attente de l'ancien dépôt",
+                 service.gestion_depot.attente_en_cours(), True)
+        verifier("Barrière fermée malgré l'ancien dépôt repris", etat(), etats_barriere.FERMEE)
+        verifier("Aucune ouverture envoyée au servomoteur",
+                 [c for c in servo.commandes if c[1] == config.BARRIERE_OUVERTE_PCT], [])
 
         service.arreter()
     finally:
