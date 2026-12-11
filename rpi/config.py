@@ -206,6 +206,10 @@ COULEURS_DEL = {
     "DEFAUT": (128, 128, 0, 1),        # jaune clignotant
 }
 
+# DEL rouge dès que l'IR voit un véhicule sur une place LIBRE (non réservée).
+# Seule la DEL change : l'état de la place, l'écran et le PC restent « LIBRE ».
+DEL_ROUGE_SI_IR_PRESENT = True
+
 # Intensité du blanc envoyée au démarrage, par niveau (0 = éteint, 255 = max)
 INTENSITE_ECLAIRAGE = {0: 128, 1: 128, 2: 128}
 

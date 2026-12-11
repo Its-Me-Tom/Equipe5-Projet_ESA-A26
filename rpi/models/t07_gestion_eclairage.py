@@ -20,6 +20,10 @@ Chaque commande attend un accusé (0x341/0x342, 0x350 à 0x352) dans
 config.DELAI_ACCUSE_S. Sans accusé : une retransmission, puis une anomalie
 NON critique (un éclairage en panne ne bloque pas le stationnement).
 
+Avec config.DEL_ROUGE_SI_IR_PRESENT, une place LIBRE où l'IR (T06) voit un
+véhicule a sa DEL rouge (couleur OCCUPE). L'état logique de la place ne
+change pas : seule la DEL le montre. Un IR inconnu ne change rien.
+
 Les STM32 gardent les consignes en RAM seulement : après le redémarrage
 d'un STM32 (vu dans son heartbeat), toutes ses consignes sont renvoyées.
 
@@ -29,6 +33,7 @@ Tout est non bloquant : mettre_a_jour() est appelée à chaque tour.
 import config
 from hardware import protocole_can as proto
 from horloge import Horloge
+from models import stationnement as etats
 from models.erreurs import ParametreInvalide
 
 # Carte qui porte les DEL d'un niveau de places, et ID de son accusé
@@ -171,8 +176,9 @@ class GestionEclairage:
         # 1) Suivre les états logiques décidés par T03, T04, T11 et T12
         if self.stationnement is not None:
             for place, etat in self.stationnement.etats_places.items():
-                if self.etats_places.get(place) != etat:
-                    self.definir_etat_place(place, etat)
+                affiche = self._etat_affiche(place, etat)
+                if self.etats_places.get(place) != affiche:
+                    self.definir_etat_place(place, affiche)
 
         # 2) Commandes sans accusé : retransmettre une fois, puis anomalie
         for cle, attente in list(self._attentes.items()):
@@ -195,6 +201,14 @@ class GestionEclairage:
                 suivi["vu"] = None
                 suivi["tout_renvoyer"] = True       # à son retour, il a pu redémarrer
                 self.journal(f"T07 : heartbeat du STM32 {carte} perdu")
+
+    def _etat_affiche(self, place: str, etat: str) -> str:
+        """État montré par la DEL : rouge si la place est libre mais que son
+        IR voit un véhicule (config.DEL_ROUGE_SI_IR_PRESENT)."""
+        if (config.DEL_ROUGE_SI_IR_PRESENT and etat == etats.PLACE_LIBRE
+                and self.stationnement.presence_places.get(place) is True):
+            return etats.PLACE_OCCUPEE
+        return etat
 
     # ------------------------------------------------------------------
     # Redémarrage d'un STM32
