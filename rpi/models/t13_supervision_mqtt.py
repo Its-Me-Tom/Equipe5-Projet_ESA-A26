@@ -24,8 +24,7 @@ from models import stationnement as etats
 from models.erreurs import CarteInconnue, ErreurEsa, OperationRepetee
 from network.mqtt_topics import MqttTopics
 
-COMMANDES_GENERALES = ("METTRE_HORS_SERVICE", "REMETTRE_EN_SERVICE", "ARRET_IMMEDIAT", "REINITIALISER",
-                       "METTRE_EN_MAINTENANCE", "RETIRER_MAINTENANCE")
+COMMANDES_GENERALES = ("METTRE_HORS_SERVICE", "REMETTRE_EN_SERVICE", "ARRET_IMMEDIAT", "REINITIALISER")
 COMMANDES_COMPTES = ("CONSULTER_SOLDE", "AJOUTER_CREDIT")
 
 # Heartbeat -> STM32 (seuls les STM32 vivants doivent répondre au réarmement)
@@ -184,37 +183,8 @@ class SupervisionMQTT:
         elif commande == "REINITIALISER":
             acceptee, code, texte = self._lancer_reinitialisation(message)
 
-        elif commande in ("METTRE_EN_MAINTENANCE", "RETIRER_MAINTENANCE"):
-            acceptee, code, texte = self._changer_maintenance(commande, message.get("place"))
-
         self.journal(f"T13 : commande {commande} -> {'acceptée' if acceptee else code}")
         self._repondre(topic, id_commande, commande, acceptee, code, texte)
-
-    def _changer_maintenance(self, commande: str, place):
-        """Met une place LIBRE en maintenance (DEL orange), ou l'en retire.
-
-        Une place en maintenance ne peut plus être choisie à l'écran. Seule
-        une place libre peut y être mise : une place réservée, occupée ou en
-        défaut a une transaction en cours. L'état n'est pas enregistré sur
-        disque : après un redémarrage du RPi, la place repart libre.
-        """
-        if place not in config.PLACES:
-            return False, "PLACE_INVALIDE", f"Place inconnue : {place!r}"
-
-        etat = self.stationnement.etats_places[place]
-
-        if commande == "METTRE_EN_MAINTENANCE":
-            if etat == etats.PLACE_MAINTENANCE:
-                return True, "OK", f"{place} déjà en maintenance"
-            if etat != etats.PLACE_LIBRE:
-                return False, "ETAT_INCOMPATIBLE", f"{place} n'est pas libre ({etat})"
-            self.stationnement.etats_places[place] = etats.PLACE_MAINTENANCE
-            return True, "OK", f"{place} en maintenance"
-
-        if etat != etats.PLACE_MAINTENANCE:
-            return False, "ETAT_INCOMPATIBLE", f"{place} n'est pas en maintenance ({etat})"
-        self.stationnement.etats_places[place] = etats.PLACE_LIBRE
-        return True, "OK", f"{place} remise libre"
 
     def _mettre_hors_service(self):
         """Refuse les nouvelles transactions dès maintenant."""
