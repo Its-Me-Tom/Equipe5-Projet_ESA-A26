@@ -228,3 +228,18 @@ PERIODE_AFFICHAGE_S = 0.2              # rafraîchissement de l'interface
 # Durée d'un mouvement du faux STM32 (simulation), et d'une étape mécanique
 # de T12 quand MOTEURS_BRANCHES = False
 DUREE_MOUVEMENT_SIMULE_S = 1.0
+
+
+# ----------------------------------------------------------------------
+# T11
+# ----------------------------------------------------------------------
+T11_DELAIS_MOUVEMENT_S = {
+    "DEPLOYER_BRAS": 5.0,
+    "SOULEVER": 8.0,
+    "RETRACTER_BRAS": 5.0,
+    "ELEVATION_VERS_PLACE": 15.0,
+    "ROTATION_VERS_PLACE": 15.0,
+    "ABAISSER": 8.0,
+    "ROTATION_VERS_ZERO": 15.0,
+    "ELEVATION_VERS_ZERO": 15.0,
+}
