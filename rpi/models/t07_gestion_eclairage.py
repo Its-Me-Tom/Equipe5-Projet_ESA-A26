@@ -244,6 +244,15 @@ class GestionEclairage:
             if ECLAIRAGE_CARTES[niveau][0] == carte and self._a_renvoyer(cle, seulement_echouees):
                 self.definir_luminosite_niveau(niveau, intensite)
 
+    def renvoyer_toutes_consignes(self) -> None:
+        """Renvoie les consignes de toutes les cartes (DEL des places et éclairage).
+
+        Ex. au retour de la page de test CAN de l'écran, qui a pu changer
+        les couleurs : chaque DEL reprend l'état connu par T07.
+        """
+        for carte in self._suivi:
+            self.renvoyer_consignes(carte)
+
     def _a_renvoyer(self, cle: str, seulement_echouees: bool) -> bool:
         if not seulement_echouees:
             return True

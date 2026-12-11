@@ -451,6 +451,12 @@ class ServiceRPi:
         self.eclairage.definir_luminosite_niveau(niveau, intensite)
         self.journaliser(f"T07 : éclairage du niveau {niveau} à {intensite}")
 
+    def restaurer_eclairage(self):
+        """Remet les DEL et l'éclairage dans leur état (T07), ex. au retour
+        de la page de test CAN de l'écran."""
+        self.eclairage.renvoyer_toutes_consignes()
+        self.journaliser("T07 : DEL et éclairage remis dans leur état (retour de la page de test CAN)")
+
     def instantane(self) -> dict:
         """Copie de tout ce que l'interface doit afficher."""
         retrait = self.retrait

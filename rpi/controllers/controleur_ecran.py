@@ -28,7 +28,7 @@ Le voyant CAN de l'accueil reste géré par le ServiceCan de David.
 import signal
 
 from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QApplication, QMessageBox, QStackedWidget
 
 import config
 from controllers.service_rpi import ServiceRPi
@@ -37,6 +37,7 @@ from models import stationnement
 from models import t03_selection_emplacement as selection_etats
 from models import t12_gestion_retrait as etats
 # Code de David : seulement lu (constantes des états de PageParking)
+from views.page_can_test import PageCan
 from views.page_parking import LIBRE, MAINTENANCE, OCCUPE, RESERVE
 from views.t03_page_billet import PageBillet
 from views.t04_pages_paiement_completes import PagePaiement, PageTarification
@@ -91,6 +92,7 @@ class ControleurEcran:
         # PageRetrait de David émet le code à 6 chiffres saisi (texte)
         page_retrait.retrait_demande.connect(lambda code: self.demander_retrait(int(code)))
 
+        self._surveiller_page_test()
         self._fermer_sur_ctrl_c()
 
         try:
@@ -146,6 +148,29 @@ class ControleurEcran:
         if self.worker is not None and self.worker.isRunning():
             self.worker.stop()
             self.worker.wait(3000)
+
+    def _surveiller_page_test(self):
+        """Suit les changements de page de l'écran de David.
+
+        Sa page de test CAN peut changer les couleurs des DEL et l'éclairage :
+        quand on la quitte (← Retour, accueil ou veille), T07 renvoie toutes
+        ses consignes pour remettre chaque DEL dans son état.
+        """
+        self._pile = self.interface.centralWidget()
+        if not isinstance(self._pile, QStackedWidget):
+            return
+
+        self._page_precedente = self._pile.currentWidget()
+        self._pile.currentChanged.connect(self._page_changee)
+
+    def _page_changee(self, index: int):
+        page = self._pile.widget(index)
+        quitte_page_test = (isinstance(self._page_precedente, PageCan)
+                            and not isinstance(page, PageCan))
+        self._page_precedente = page
+
+        if quitte_page_test and self.service is not None:
+            self.service.demander(self.service.restaurer_eclairage)
 
     # ------------------------------------------------------------------
     # Actions de l'utilisateur : déposées dans le thread du service
