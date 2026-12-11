@@ -59,6 +59,7 @@ class PageStatistiques(QWidget):
         ])
         disposition.addWidget(self.tableau_transactions, stretch=2)
 
+        self._donnees_graphiques = None      # ce qui est dessiné (évite de redessiner pour rien)
         self.afficher_statistiques([], [])
 
     def afficher_statistiques(self, statistiques: list, transactions: list):
@@ -70,6 +71,13 @@ class PageStatistiques(QWidget):
         etiquettes = [f"…{compte['rfid'][-4:]}" for compte in statistiques]
         payes = [compte["total_debits"] / 100 for compte in statistiques]
         nombres = [compte["nb_debits"] for compte in statistiques]
+
+        # Matplotlib est lent : on redessine seulement si les barres changent
+        # (le RPi republie « transactions » à chaque changement de transaction).
+        donnees = (etiquettes, payes, nombres)
+        if donnees == self._donnees_graphiques:
+            return
+        self._donnees_graphiques = donnees
 
         self._dessiner_barres(self.axe_paye, "Total payé ($)", etiquettes, payes, "{:.2f}")
         self._dessiner_barres(self.axe_nombre, "Stationnements payés", etiquettes, nombres, "{:d}")

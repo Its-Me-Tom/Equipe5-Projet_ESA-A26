@@ -340,7 +340,9 @@ if not MATERIEL_REEL:
         contenu.update(champs)
         mqtt.injecter(topic, contenu)
 
-    etape("1. À la connexion, l'app demande les soldes")
+    etape("1. Quand le RPi s'annonce en ligne, l'app demande les soldes")
+    verifier("Avant l'annonce du RPi : aucune commande (elle serait perdue)", mqtt.publies, [])
+    mqtt.injecter(MqttTopics.CONNEXION_RPI, {"en_ligne": True, "client": "esa-rpi-equipe-5"})
     topic, commande = mqtt.publies[0]
     verifier("Commande envoyée automatiquement", commande["commande"], "CONSULTER_SOLDE")
     verifier("Sur le topic comptes/commande", topic, MqttTopics.COMMANDE_COMPTES)

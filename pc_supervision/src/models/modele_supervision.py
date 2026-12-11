@@ -21,6 +21,34 @@ ETATS_TRANSACTION_ACTIFS = ("CREEE", "EN_STATIONNEMENT", "PAIEMENT_EN_ATTENTE",
 
 TAILLE_HISTORIQUE = 500    # nombre d'événements gardés en mémoire
 
+# Champs toujours publiés par le RPi et lus par l'affichage. Un élément sans
+# l'un d'eux rend tout le message invalide (le modèle n'est pas modifié).
+CHAMPS_PLACE = ("place", "etat")
+CHAMPS_ANOMALIE = ("code", "message")
+CHAMPS_TRANSACTION = ("id", "place", "etat", "rfid_paiement", "montant_fige", "fin")
+CHAMPS_STATISTIQUE = ("rfid", "solde", "nb_credits", "total_credits", "nb_debits", "total_debits")
+
+
+def _verifier_liste(elements, champs: tuple) -> list:
+    """Lève TypeError ou KeyError si ce n'est pas une liste de dict avec ces champs."""
+    if not isinstance(elements, list):
+        raise TypeError("liste attendue")
+
+    for element in elements:
+        if not isinstance(element, dict):
+            raise TypeError("objet attendu")
+        for champ in champs:
+            if champ not in element:
+                raise KeyError(champ)
+
+    return elements
+
+
+def _cle_anomalie(anomalie: dict) -> tuple:
+    """Identifie une anomalie (l'id du RPi recommence à 1 quand le RPi redémarre)."""
+    return (anomalie.get("id"), anomalie.get("horodatage"), anomalie.get("tache"),
+            anomalie["code"], anomalie["message"], anomalie.get("place"))
+
 # Nom d'un état de place dans une phrase (« E2.2 réservée »)
 ETATS_EN_MOTS = {
     "LIBRE": "libre",
@@ -48,6 +76,13 @@ class ModeleSupervision:
         self.comptes = {}          # carte -> solde (réponses sur les comptes)
         self.noms = {}             # carte -> nom du compte (s'il est fourni par le RPi)
         self.rpi_en_ligne = None   # None = inconnu, True / False = annoncé par le RPi
+
+        # Synchronisation
+        self.anomalies_nouvelles = []    # anomalies du dernier message jamais vues avant
+        self._anomalies_vues = set()
+        self.comptes_changes = False     # soldes modifiés par le dernier message « transactions »
+        self.horodatage_donnees = None   # heure (RPi) de la dernière donnée publiée par le RPi
+        self._derniere_activite = None   # time.monotonic() de la dernière nouvelle du RPi
 
         # Historique des stationnements (construit par le PC en comparant
         # chaque nouvel état reçu avec le précédent)
@@ -119,43 +154,64 @@ class ModeleSupervision:
                 en_ligne = message["en_ligne"]
                 if not isinstance(en_ligne, bool):
                     return "invalide"
+                if en_ligne and self.rpi_en_ligne is not True:
+                    self._derniere_activite = time.monotonic()   # le délai de silence part d'ici
                 self.rpi_en_ligne = en_ligne
                 return "connexion_rpi"
 
             if topic == MqttTopics.ETAT:
-                self.etat_service = message["etat_service"]
+                etat_service = message["etat_service"]
+                if not isinstance(etat_service, str):
+                    return "invalide"
+
+                self.etat_service = etat_service
                 self.etat_retrait = message.get("etat_retrait", "")
                 self.message = message.get("message", "")
+                self._noter_activite(message)
                 return "etat"
 
             if topic == MqttTopics.PLACES:
-                places = message["places"]
-                etats = {place["place"]: place["etat"] for place in places}   # KeyError : invalide
+                places = _verifier_liste(message["places"], CHAMPS_PLACE)
+                etats = {place["place"]: place["etat"] for place in places}
 
                 self.places = places
                 self.rampe = message.get("rampe")
                 self._noter_changements_places(etats)
+                self._noter_activite(message)
                 return "places"
 
             if topic == MqttTopics.ANOMALIES:
-                self.anomalies = message["anomalies"]
+                anomalies = _verifier_liste(message["anomalies"], CHAMPS_ANOMALIE)
+
+                # Le RPi republie toute la liste : seules les nouvelles vont au journal
+                self.anomalies_nouvelles = [a for a in anomalies if _cle_anomalie(a) not in self._anomalies_vues]
+                self._anomalies_vues.update(_cle_anomalie(a) for a in anomalies)
+                self.anomalies = anomalies
+                self._noter_activite(message)
                 return "anomalies"
 
             if topic == MqttTopics.TRANSACTIONS:
-                transactions = message["transactions"]
-                statistiques = message["statistiques"]["comptes"]
+                transactions = _verifier_liste(message["transactions"], CHAMPS_TRANSACTION)
+                statistiques = _verifier_liste(message["statistiques"]["comptes"], CHAMPS_STATISTIQUE)
                 etats = {transaction["id"]: transaction["etat"] for transaction in transactions}
 
                 self.transactions = transactions
                 self.statistiques = statistiques
                 self.tarif = message.get("tarif_cents_par_minute")
 
-                # Les statistiques donnent le nom de chaque carte
+                # Les statistiques donnent le nom et le solde à jour de chaque
+                # carte : l'onglet Comptes suit les paiements et les crédits
+                # faits à la borne sans qu'on ait à cliquer « Consulter ».
+                avant = dict(self.comptes)
                 for compte in statistiques:
-                    if compte.get("rfid") and compte.get("nom"):
-                        self.noms[compte["rfid"]] = compte["nom"]
+                    if compte["rfid"]:
+                        self.comptes[compte["rfid"]] = compte["solde"]
+                        if compte.get("nom"):
+                            self.noms[compte["rfid"]] = compte["nom"]
+                self.comptes_changes = self.comptes != avant
 
                 self._noter_changements_transactions(etats)
+                self._noter_activite(message)
                 return "transactions"
 
             if topic in (MqttTopics.REPONSE_COMMANDE, MqttTopics.REPONSE_COMPTES):
@@ -167,6 +223,21 @@ class ModeleSupervision:
             return "invalide"
 
         return "inconnu"
+
+    def _noter_activite(self, message: dict):
+        """Le RPi vient de publier une donnée : il est vivant."""
+        self._derniere_activite = time.monotonic()
+
+        horodatage = message.get("horodatage")
+        if isinstance(horodatage, (int, float)) and not isinstance(horodatage, bool):
+            self.horodatage_donnees = horodatage
+
+    def silence_rpi_s(self) -> float | None:
+        """Secondes sans nouvelle du RPi alors qu'il est annoncé en ligne (None sinon)."""
+        if self.rpi_en_ligne is not True or self._derniere_activite is None:
+            return None
+
+        return time.monotonic() - self._derniere_activite
 
     def _traiter_reponse(self, reponse: dict):
         """Associe une réponse à sa commande grâce à id_commande."""

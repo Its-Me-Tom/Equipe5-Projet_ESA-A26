@@ -81,11 +81,12 @@ class MainWindow(QMainWindow):
 
         self._peindre_bande(self.etiquette_connexion, texte, couleur)
 
-    def afficher_connexion_rpi(self, en_ligne):
+    def afficher_connexion_rpi(self, en_ligne, detail: str = ""):
         """Affiche l'état de la connexion du Raspberry Pi au broker.
 
         en_ligne : True, False, ou None (inconnu : le PC n'est pas connecté,
         ou le RPi ne s'est jamais annoncé sur ce broker).
+        detail : ajouté à la fin (ex. heure des données affichées).
         """
         if en_ligne is True:
             texte, couleur = "Raspberry Pi → MQTT : connecté", "#2e7d32"
@@ -94,7 +95,16 @@ class MainWindow(QMainWindow):
         else:
             texte, couleur = "Raspberry Pi → MQTT : inconnu (aucune nouvelle du RPi)", "#757575"
 
+        if detail:
+            texte = f"{texte} — {detail}"
+
         self._peindre_bande(self.etiquette_connexion_rpi, texte, couleur)
+
+    def afficher_rpi_silencieux(self, secondes: float):
+        """RPi annoncé en ligne, mais plus aucune publication depuis « secondes »."""
+        texte = (f"Raspberry Pi → MQTT : connecté, mais aucune donnée depuis {secondes:.0f} s "
+                 "(programme du RPi bloqué ?)")
+        self._peindre_bande(self.etiquette_connexion_rpi, texte, config.COULEUR_RPI_SILENCIEUX)
 
     @staticmethod
     def _peindre_bande(etiquette: QLabel, texte: str, couleur: str):
