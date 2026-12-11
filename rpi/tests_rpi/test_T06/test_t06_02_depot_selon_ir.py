@@ -4,8 +4,11 @@ Essai (fiche T06, section 7) :
     T03 : une place libre où l'IR voit déjà un véhicule est refusée.
     T11 : après le billet, la place reste RÉSERVÉE jusqu'à ce que l'IR de la
           place voie le véhicule; elle passe alors à OCCUPÉ et la facturation
-          commence. Sans détection après config.DELAI_DEPOT_IR_S, le dépôt est
-          annulé et la place redevient LIBRE. Un IR inconnu ne confirme jamais.
+          commence. Après config.DELAI_DEPOT_IR_S :
+            IR « absent » -> dépôt annulé, place remise LIBRE;
+            IR inconnu    -> dépôt confirmé sans détection (anomalie), pour ne
+                             jamais perdre le véhicule ni son billet.
+          Un IR inconnu ne confirme jamais AVANT le délai.
 
 Ce que le terminal montre : les trames IR reçues, l'état de la place, de la
 transaction (T04) et le message de T03 affiché à l'écran.
@@ -274,7 +277,7 @@ def essai_simule():
         verifier("Écran : « dépôt effectué »", "dépôt effectué" in banc.selection.message, True)
         banc.selection.terminer()
 
-        etape("6. IR non fiable (validité 0) : un IR inconnu ne confirme jamais")
+        etape("6. IR non fiable (validité 0) : un IR inconnu ne confirme pas avant le délai")
         recevoir(proto.IR_BAS_COMPLET, [0, 0, 1, 0])
         verifier("E1.3 reste OCCUPÉE (l'IR ne décide pas l'état métier)",
                  banc.stationnement.etats_places["E1.3"], etats.PLACE_OCCUPEE)
@@ -283,20 +286,38 @@ def essai_simule():
         tour(config.DELAI_DEPOT_IR_S - 1)
         verifier("E1.4 encore RÉSERVÉE juste avant le délai",
                  banc.stationnement.etats_places["E1.4"], etats.PLACE_RESERVEE)
+        verifier("Transaction encore CREEE juste avant le délai",
+                 banc.etat_transaction(transaction_id), etats_transaction.CREEE)
 
-        etape(f"7. Délai de {config.DELAI_DEPOT_IR_S:.0f} s dépassé : dépôt annulé")
+        etape(f"7. Délai de {config.DELAI_DEPOT_IR_S:.0f} s dépassé, IR inconnu : dépôt confirmé sans détection")
         tour(2)
         banc.afficher("E1.4")
-        verifier("E1.4 remise LIBRE", banc.stationnement.etats_places["E1.4"], etats.PLACE_LIBRE)
+        verifier("E1.4 OCCUPÉE (véhicule gardé)", banc.stationnement.etats_places["E1.4"], etats.PLACE_OCCUPEE)
+        verifier("Transaction EN_STATIONNEMENT", banc.etat_transaction(transaction_id),
+                 etats_transaction.EN_STATIONNEMENT)
+        verifier("Écran : « dépôt effectué »", "dépôt effectué" in banc.selection.message, True)
+        sans_detection = [a for a in banc.stationnement.anomalies
+                          if a["code"] == "DEPOT_SANS_DETECTION" and a["place"] == "E1.4"]
+        verifier("Anomalie DEPOT_SANS_DETECTION", len(sans_detection), 1)
+        verifier("Anomalie non critique", bool(sans_detection) and sans_detection[0]["critique"], False)
+        banc.selection.terminer()
+
+        etape(f"7b. IR fiable, place vide pendant {config.DELAI_DEPOT_IR_S:.0f} s : dépôt annulé")
+        recevoir(proto.IR_BAS_COMPLET, masque_de("E1.3", "E1.4") + [2, 1])
+        verifier("Sélection de E1.6 acceptée (IR « absent »)", banc.choisir("E1.6"), True)
+        transaction_id = banc.selection.transaction_id
+        tour(config.DELAI_DEPOT_IR_S + 1)
+        banc.afficher("E1.6")
+        verifier("E1.6 remise LIBRE", banc.stationnement.etats_places["E1.6"], etats.PLACE_LIBRE)
         verifier("Transaction ANNULEE", banc.etat_transaction(transaction_id), etats_transaction.ANNULEE)
         verifier("Écran : sélection en échec", banc.selection.etat, selection_etats.ECHEC)
         verifier("Anomalie DEPOT_NON_DETECTE",
-                 any(a["code"] == "DEPOT_NON_DETECTE" and a["place"] == "E1.4"
+                 any(a["code"] == "DEPOT_NON_DETECTE" and a["place"] == "E1.6"
                      for a in banc.stationnement.anomalies), True)
         banc.selection.terminer()
 
         etape("8. Redémarrage du RPi pendant une attente : l'attente reprend")
-        recevoir(proto.IR_BAS_COMPLET, masque_de("E1.3") + [1, 1])
+        recevoir(proto.IR_BAS_COMPLET, masque_de("E1.3", "E1.4") + [3, 1])
         banc.choisir("E2.2")
         transaction_id = banc.selection.transaction_id
         depot_apres = GestionDepot(banc.stationnement, banc.transactions, horloge, info)

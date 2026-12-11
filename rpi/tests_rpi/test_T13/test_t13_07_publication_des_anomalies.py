@@ -34,6 +34,10 @@ from pathlib import Path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 import config
+# L'étape 1 a besoin des commandes moteurs (faux STM32 Haut muet) : moteurs
+# et IR de rampe considérés branchés, même si config.py les désactive pour le banc.
+config.IR_RAMPE_PRESENT = True
+config.MOTEURS_BRANCHES = True
 from controllers.service_rpi import ServiceRPi
 from format_carte import carte_vers_texte, decrire_carte
 from hardware import protocole_can as proto

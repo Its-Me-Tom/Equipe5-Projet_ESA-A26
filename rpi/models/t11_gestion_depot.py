@@ -10,8 +10,12 @@ seulement ici, à la confirmation du rangement, et se règle au retrait (T12).
         jusqu'à ce que l'IR de la place (T06) voie le véhicule :
             1) T04 : CREEE -> EN_STATIONNEMENT (début de la facturation)
             2) modèle partagé : place RESERVE -> OCCUPE (DEL rouge)
-        Sans détection après config.DELAI_DEPOT_IR_S : transaction annulée,
-        place remise LIBRE, anomalie non critique pour T13.
+        Après config.DELAI_DEPOT_IR_S :
+            IR « absent » -> transaction annulée, place remise LIBRE,
+                             anomalie non critique DEPOT_NON_DETECTE;
+            IR inconnu    -> dépôt confirmé quand même (un IR inconnu ne rend
+                             jamais une place libre), anomalie non critique
+                             DEPOT_SANS_DETECTION.
         Si T04 refuse, la transaction est annulée et la place remise LIBRE.
 
     en_attente(transaction_id) -> bool   le dépôt attend encore le véhicule
@@ -21,9 +25,10 @@ seulement ici, à la confirmation du rangement, et se règle au retrait (T12).
     a_la_fin(transaction_id, reussi, message)
                                          appelée quand une attente se termine
 
-Un IR inconnu (STM32 Bas absent) ne confirme jamais un dépôt : le dépôt
-attend, puis est annulé à la fin du délai. Sans STM32 Bas, mettre
-config.DEPOT_ATTEND_IR = False.
+Un IR inconnu (STM32 Bas muet, ClickBoard en panne) ne confirme pas le
+dépôt tout de suite : le dépôt attend, puis est confirmé à la fin du délai
+avec une anomalie. Le véhicule et son billet ne sont donc jamais perdus.
+Sans STM32 Bas, config.DEPOT_ATTEND_IR = False évite l'attente.
 
 La séquence mécanique (ascenseur, rotation, bras) viendra s'insérer avant
 l'attente de l'IR de la place.
@@ -90,6 +95,18 @@ class GestionDepot:
 
             elif maintenant >= attente["echeance"]:
                 del self._attentes[transaction_id]
+
+                if self.stationnement.presence_places.get(place) is None:
+                    # IR inconnu : on ne peut pas dire que la place est vide.
+                    # Le véhicule est gardé (dépôt confirmé) et on le signale.
+                    message = f"IR de la place {place} inconnu : dépôt confirmé sans détection"
+                    self.stationnement.ajouter_anomalie("T11", "DEPOT_SANS_DETECTION", message,
+                                                        place=place, critique=False)
+                    self.journal(f"T11 : {message}")
+                    reussi = self._confirmer(transaction_id, place)
+                    self.a_la_fin(transaction_id, reussi, self.derniere_erreur)
+                    continue
+
                 message = f"Véhicule non détecté sur la place {place}"
                 self._annuler(transaction_id, place)
                 self.stationnement.ajouter_anomalie("T11", "DEPOT_NON_DETECTE", message,

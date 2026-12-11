@@ -43,6 +43,8 @@
 #define MUX_DESACTIVE        0x08U    /* P1.3 = EN_B = 1 */
 #define CONFIG_PORT1         0xF0U    /* P1.0-P1.3 en sorties, le reste en entrées */
 #define CONFIG_PORT0         0xFFU    /* P0 : 8 entrées (récepteurs IR) */
+#define PCAL_PULL_ACTIVATION_PORT0  0x46U   /* PCAL6416A : 1 = tirage actif   */
+#define PCAL_PULL_SELECTION_PORT0   0x48U   /* PCAL6416A : 1 = vers le 3,3 V  */
 #define TIMEOUT_I2C_MS       10U
 
 typedef enum
@@ -112,25 +114,32 @@ static uint32_t MicrosecondesDepuis(uint32_t debut)
 /* Trames CAN                                                                */
 /* ========================================================================= */
 
-static uint8_t ToutesValides(void)
+/* Validité par étage : bit 0 = indices 0-6 (étage 1), bit 1 = indices 7-13
+ * (étage 2). Les deux ClickBoards étant indépendantes, une ClickBoard muette
+ * ne rend plus les 14 places inconnues : seulement celles de son étage. */
+static uint8_t EtagesValides(void)
 {
+    uint8_t etages = 0x03U;
+
     for (uint8_t i = 0U; i < IR_NB_PLACES; i++)
     {
         if (!places[i].valide)
         {
-            return 0U;
+            etages &= (uint8_t)~((i < IR_PLACES_PAR_ETAGE) ? 0x01U : 0x02U);
         }
     }
-    return 1U;
+
+    return etages;
 }
 
 static void EnvoyerComplet(void)
 {
-    uint8_t donnees[4] = {0U, 0U, 0U, 0U};
+    uint8_t donnees[5] = {0U, 0U, 0U, 0U, 0U};
+    uint8_t etages = EtagesValides();
 
     for (uint8_t i = 0U; i < IR_NB_PLACES; i++)
     {
-        if (places[i].presence)
+        if (places[i].valide && places[i].presence)
         {
             if (i < 8U)
             {
@@ -144,11 +153,11 @@ static void EnvoyerComplet(void)
     }
 
     donnees[2] = compteur_evenements;
-    donnees[3] = ToutesValides();
+    donnees[3] = (etages == 0x03U) ? 1U : 0U;   /* protocole v1.6 : les 14 */
+    donnees[4] = etages;                        /* ajout : validité par étage */
 
-    CanEsa_Envoyer(IR_BAS_COMPLET, donnees, 4U);
-
-    validite_envoyee = donnees[3];
+    CanEsa_Envoyer(IR_BAS_COMPLET, donnees, 5U);
+    validite_envoyee = etages;
     dernier_complet = HAL_GetTick();
 }
 
@@ -253,6 +262,13 @@ static HAL_StatusTypeDef DemarrerPlaque(Plaque *plaque)
     {
         return HAL_ERROR;
     }
+
+    /* La ClickBoard porte un PCAL6416A (PCB-04) : résistances de tirage
+     * vers le 3,3 V sur le port 0. Un câble J1 débranché lit alors un niveau
+     * stable au lieu d'une entrée flottante. Sans effet (erreur ignorée)
+     * sur un TCA6416A, qui n'a pas ces registres. */
+    (void)EcrireRegistre(plaque, PCAL_PULL_SELECTION_PORT0, 0xFFU);
+    (void)EcrireRegistre(plaque, PCAL_PULL_ACTIVATION_PORT0, 0xFFU);
 
     plaque->canal = NB_CANAUX - 1U;     /* le prochain canal sera le 0 */
     plaque->etat = PLAQUE_CHOISIR;
@@ -388,7 +404,7 @@ void IR_Task(void)
 
     /* État complet : validation au démarrage, changement de validité,
      * demande du RPi, ou toutes les 60 s */
-    if (ToutesValides() != validite_envoyee ||
+    if (EtagesValides() != validite_envoyee ||
         complet_demande ||
         (HAL_GetTick() - dernier_complet) >= T06_PERIODE_COMPLET_MS)
     {

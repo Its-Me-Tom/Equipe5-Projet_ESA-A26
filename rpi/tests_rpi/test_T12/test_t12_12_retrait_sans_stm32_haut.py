@@ -4,7 +4,9 @@ Essai :
     config.MOTEURS_BRANCHES = False : aucune commande moteur n'est envoyée;
         chaque étape mécanique est faite après DUREE_MOUVEMENT_SIMULE_S.
         Le véhicule est enlevé de la place à la main : l'IR de la place doit
-        devenir absent avant DELAI_PLACE_LIBRE_SANS_MOTEURS_S, sinon défaut.
+        devenir absent avant DELAI_PLACE_LIBRE_SANS_MOTEURS_S. Sinon (oubli,
+        IR inconnu ou coincé), le retrait se termine quand même avec une
+        anomalie NON critique : sans moteurs, la borne n'est pas verrouillée.
     config.IR_RAMPE_PRESENT = False : le retrait démarre même si l'IR de la
         rampe est inconnu; l'arrivée devant la barrière est immédiate et le
         départ est supposé après DELAI_DEPART_SANS_RAMPE_S.
@@ -285,15 +287,21 @@ def essai_simule():
         verifier("Aucune commande moteur pendant tout le retrait", banc.can.commandes_moteurs(), 0)
         verifier("Aucune anomalie", len(banc.stationnement.anomalies), 0)
 
-        etape("8. Véhicule jamais enlevé de la place : défaut (sécurité gardée)")
+        etape("8. Véhicule jamais enlevé de la place : retrait terminé avec une anomalie non critique")
         transaction_id = banc.deposer("E2.2")
         banc.payer(transaction_id)
         banc.avancer_jusqua(etats_retrait.ATTENTE_PLACE_LIBRE, 10 * duree_etape)
         banc.avancer(config.DELAI_PLACE_LIBRE_SANS_MOTEURS_S + 0.1)
         banc.afficher("E2.2")
-        verifier("T12 en DEFAUT", banc.retrait.etat, etats_retrait.DEFAUT)
-        verifier("Anomalie PLACE_NON_LIBEREE",
-                 any(a["code"] == "PLACE_NON_LIBEREE" for a in banc.stationnement.anomalies), True)
+        verifier("T12 pas en DEFAUT (banc sans moteurs)", banc.retrait.etat != etats_retrait.DEFAUT, True)
+        non_liberee = [a for a in banc.stationnement.anomalies if a["code"] == "PLACE_NON_LIBEREE"]
+        verifier("Anomalie PLACE_NON_LIBEREE", len(non_liberee), 1)
+        verifier("Anomalie non critique (borne non verrouillée)",
+                 bool(non_liberee) and non_liberee[0]["critique"], False)
+        banc.avancer_jusqua(etats_retrait.INACTIF, 20 * duree_etape + config.DELAI_DEPART_SANS_RAMPE_S)
+        verifier("Retrait terminé : T12 INACTIF", banc.retrait.etat, etats_retrait.INACTIF)
+        verifier("Transaction TERMINEE", banc.etat_transaction(transaction_id), etats_transaction.TERMINEE)
+        verifier("E2.2 LIBRE", banc.stationnement.etats_places["E2.2"], etats.PLACE_LIBRE)
     finally:
         banc.fermer()
 

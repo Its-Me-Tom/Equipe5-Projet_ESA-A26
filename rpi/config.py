@@ -95,7 +95,7 @@ ESSAIS_IMPRESSION = 2            # 1 envoi + 1 renvoi, puis le billet est refus�
 # Dépôt (T11) : après le billet, la place reste RÉSERVÉE jusqu'à ce que l'IR
 # de la place voie le véhicule; elle passe alors à OCCUPÉ.
 DEPOT_ATTEND_IR = True           # False = dépôt confirmé dès le billet imprimé (sans IR)
-DELAI_DEPOT_IR_S = 120.0         # sans détection : dépôt annulé, place remise LIBRE
+DELAI_DEPOT_IR_S = 120.0         # IR « absent » : dépôt annulé (place LIBRE); IR inconnu : dépôt confirmé + anomalie
 
 
 # ----------------------------------------------------------------------
@@ -126,7 +126,9 @@ ARRET_MOTIF = 0x01               # DB0 : 0x01 = arrêt logiciel
 ARRET_SOURCE = 6                 # DB1 : 6 = RPi
 ARRET_DETAIL = 0                 # DB2 : détail
 
-# Réarmement (REINITIALISER) : STM32 qui doivent accepter, et délai
+# Réarmement (REINITIALISER) : STM32 qui doivent accepter, et délai.
+# Un STM32 de la liste sans heartbeat (ex. Haut pas branché) est ignoré,
+# sauf le Haut quand MOTEURS_BRANCHES = True.
 REARMEMENT_CARTES_REQUISES = ["HAUT", "BAS", "BORNE"]
 DELAI_REARMEMENT_S = 2.0
 

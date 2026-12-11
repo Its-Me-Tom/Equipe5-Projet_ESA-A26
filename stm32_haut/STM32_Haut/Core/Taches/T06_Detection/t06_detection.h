@@ -24,7 +24,8 @@
  *
  *  Trames envoyées (protocole v1.6) :
  *    IR_BAS_CHANGEMENT 0x300 : indice, présence, compteur d'événements
- *    IR_BAS_COMPLET    0x301 : masque 0-7, masque 8-13, compteur, validité
+ *    IR_BAS_COMPLET    0x301 : masque 0-7, masque 8-13, compteur, validité,
+ *                              validité par étage (DLC 5 : bit 0 = E1, bit 1 = E2)
  *  L'état complet part après la validation au démarrage, à chaque
  *  changement de validité, sur IR_LECTURE_CMD ou SYNCHRO_CMD, et toutes
  *  les 60 s.
@@ -41,6 +42,7 @@
 #include <stdint.h>
 
 #define IR_NB_PLACES        14U
+#define IR_PLACES_PAR_ETAGE 7U        /* indices 0-6 : étage 1, 7-13 : étage 2 */
 
 /* Interface du contrat T06 (section 4) */
 void IR_Init(void);

@@ -9,7 +9,11 @@ Les états métier (libre, réservé, occupé) restent gérés par T03, T11 et T
 
 Trames lues (protocole CAN v1.6) :
     0x300 IR_BAS_CHANGEMENT     [indice 0-13, présence, compteur]
-    0x301 IR_BAS_COMPLET        [masque 0-7, masque 8-13, compteur, validité]
+    0x301 IR_BAS_COMPLET        [masque 0-7, masque 8-13, compteur, validité,
+                                 validité par étage (DLC 5, ajout)]
+                                 DB4 bit 0 = places E1.1-E1.7 fiables,
+                                 DB4 bit 1 = places E2.1-E2.7 fiables.
+                                 Sans DB4 (DLC 4), DB3 vaut pour les 14.
     0x310 IR_ENTREE_CHANGEMENT  [indice 0, présence, compteur]   (rampe, Haut)
     0x311 IR_ENTREE_COMPLET     [présence, compteur, validité]   (rampe, Haut)
     0x042 / 0x041 heartbeats du Bas et du Haut
@@ -30,6 +34,7 @@ Ajouts pour l'intégration :
 Un capteur devient inconnu (None) :
     - au démarrage, tant que le STM32 n'a pas envoyé son état complet;
     - état complet avec validité = 0 (ClickBoard muette, par exemple);
+      avec DB4, seules les places de l'étage non fiable deviennent inconnues;
     - heartbeat du STM32 perdu, ou STM32 qui redémarre.
 Un événement perdu (trou dans le compteur) déclenche une demande d'état complet.
 """
@@ -58,6 +63,7 @@ DLC_MINIMUM = {
 }
 
 DELAI_ENTRE_DEMANDES_S = 1.0    # au plus une demande 0x302 par seconde et par carte
+NB_PLACES_PAR_ETAGE = 7         # indices 0-6 : étage 1, indices 7-13 : étage 2
 
 
 class EtatsIR:
@@ -84,6 +90,7 @@ class EtatsIR:
             carte: {"compteur": None, "vu": None, "etat": None, "demande": None}
             for carte in ("BAS", "HAUT")
         }
+        self._etages_fiables = 0x03     # dernière validité par étage annoncée
 
     # ------------------------------------------------------------------
     # Interface du contrat
@@ -117,11 +124,17 @@ class EtatsIR:
             masque = donnees[0] | ((donnees[1] & 0x3F) << 8)
             self._suivi["BAS"]["compteur"] = donnees[2]
 
-            if donnees[3] == 1:
-                for indice in range(NB_PLACES):
-                    self._changer_place(indice, bool(masque & (1 << indice)))
+            # Validité par étage (DB4) si présente, sinon DB3 pour les 14 places
+            if len(donnees) >= 5:
+                etages = donnees[4] & 0x03
             else:
-                self._rendre_inconnu("BAS", "état complet non fiable (validité 0)")
+                etages = 0x03 if donnees[3] == 1 else 0x00
+
+            self._signaler_etages(etages)
+
+            for indice in range(NB_PLACES):
+                fiable = etages & (0x01 if indice < NB_PLACES_PAR_ETAGE else 0x02)
+                self._changer_place(indice, bool(masque & (1 << indice)) if fiable else None)
 
         elif can_id == proto.IR_ENTREE_CHANGEMENT:
             indice, presence, compteur = donnees[0], donnees[1], donnees[2]
@@ -193,10 +206,13 @@ class EtatsIR:
             suivi["compteur"] = None
             self._rendre_inconnu(carte, "redémarrage du STM32")
 
+        sortie_initialisation = suivi["etat"] == proto.HEARTBEAT_INITIALISATION
         suivi["vu"] = self.horloge.monotone()
         suivi["etat"] = etat
 
-        if revenu and etat != proto.HEARTBEAT_INITIALISATION:
+        # Carte vue pour la première fois, revenue, ou qui sort de son
+        # initialisation : on redemande son état complet (sans attendre 60 s).
+        if etat != proto.HEARTBEAT_INITIALISATION and (revenu or sortie_initialisation):
             self._demander(carte)
 
     def _verifier_compteur(self, carte: str, compteur: int) -> None:
@@ -219,6 +235,18 @@ class EtatsIR:
 
         suivi["demande"] = maintenant
         self.demander_synchronisation(CIBLES[carte])
+
+    def _signaler_etages(self, etages: int) -> None:
+        """Écrit dans le journal quand la fiabilité d'un étage change."""
+        if etages == self._etages_fiables:
+            return
+
+        for bit, nom in ((0x01, "E1.1-E1.7"), (0x02, "E2.1-E2.7")):
+            if (etages ^ self._etages_fiables) & bit:
+                etat = "fiables de nouveau" if etages & bit else "NON FIABLES (ClickBoard, câble ou alimentation ?)"
+                self.journal(f"T06 : places {nom} {etat}")
+
+        self._etages_fiables = etages
 
     def _rendre_inconnu(self, carte: str, raison: str) -> None:
         if carte == "BAS":

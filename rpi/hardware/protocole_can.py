@@ -73,7 +73,7 @@ RESULTAT_DEFAUT = 4
 # Détecteurs infrarouges (T06, lus par T12)
 # ----------------------------------------------------------------------
 IR_BAS_CHANGEMENT = 0x300       # Bas  — DLC 3 : indice 0-13, état, compteur
-IR_BAS_COMPLET = 0x301          # Bas  — DLC 4 : masque 0-7, masque 8-13, compteur, validité
+IR_BAS_COMPLET = 0x301          # Bas  — DLC 4 ou 5 : masque 0-7, masque 8-13, compteur, validité, [validité par étage]
 IR_LECTURE_CMD = 0x302          # RPi  — DLC 1 : cible
 IR_ENTREE_CHANGEMENT = 0x310    # Haut — DLC 3 : indice 0, état, compteur
 IR_ENTREE_COMPLET = 0x311       # Haut — DLC 3 : état, compteur, validité

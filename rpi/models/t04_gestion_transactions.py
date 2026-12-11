@@ -345,6 +345,37 @@ class GestionTransactions:
         self._sauvegarder()
         return True
 
+    def reprendre_apres_intervention(self) -> list:
+        """Après une réinitialisation confirmée par l'opérateur (T13).
+
+        Chaque transaction en ERREUR reprend un état normal, sans perdre
+        l'argent du client :
+            - déjà payée (rfid_paiement connu) -> PAYEE : le client relance
+              son retrait avec son numéro, sans repayer;
+            - pas encore payée -> EN_STATIONNEMENT (montant à refaire).
+        Retourne une note par transaction reprise.
+        """
+        notes = []
+
+        for transaction in self._transactions.values():
+            if transaction["etat"] != ERREUR:
+                continue
+
+            if transaction.get("rfid_paiement"):
+                transaction["etat"] = PAYEE
+                note = "ERREUR -> PAYEE (retrait à relancer, sans repayer)"
+            else:
+                transaction["etat"] = EN_STATIONNEMENT
+                transaction["montant_fige"] = None
+                note = "ERREUR -> EN_STATIONNEMENT"
+
+            notes.append(f"Transaction {transaction['id']:06d} : {note}")
+
+        if notes:
+            self._sauvegarder()
+
+        return notes
+
     # ------------------------------------------------------------------
     # Délai de paiement (non bloquant)
     # ------------------------------------------------------------------
@@ -454,7 +485,28 @@ class GestionTransactions:
             - si son débit est dans operations.csv de T02 -> PAYEE;
             - sinon -> EN_STATIONNEMENT (la demande est annulée).
         Une transaction PAYEE reste toujours PAYEE.
+
+        Une transaction restée en RETRAIT_EN_COURS (arrêt pendant le retrait) :
+            - banc sans moteurs (config.MOTEURS_BRANCHES = False) -> PAYEE :
+              le client relance son retrait avec son numéro, sans repayer;
+            - moteurs branchés -> ERREUR : la mécanique est dans une position
+              inconnue, une intervention (puis REINITIALISER) est nécessaire.
         """
+        for transaction in self._transactions.values():
+            if transaction["etat"] != RETRAIT_EN_COURS:
+                continue
+
+            if config.MOTEURS_BRANCHES:
+                transaction["erreur"] = "Retrait interrompu par un redémarrage (état précédent : RETRAIT_EN_COURS)"
+                transaction["etat"] = ERREUR
+                note = "retrait interrompu -> ERREUR (intervention nécessaire)"
+            else:
+                transaction["etat"] = PAYEE
+                note = "retrait interrompu -> PAYEE (à relancer avec le numéro, sans repayer)"
+
+            self.notes_reprise.append(f"Transaction {transaction['id']:06d} : {note}")
+            self._sauvegarder()
+
         en_attente = [
             transaction
             for transaction in self._transactions.values()

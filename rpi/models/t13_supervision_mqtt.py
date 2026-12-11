@@ -27,6 +27,13 @@ from network.mqtt_topics import MqttTopics
 COMMANDES_GENERALES = ("METTRE_HORS_SERVICE", "REMETTRE_EN_SERVICE", "ARRET_IMMEDIAT", "REINITIALISER")
 COMMANDES_COMPTES = ("CONSULTER_SOLDE", "AJOUTER_CREDIT")
 
+# Heartbeat -> STM32 (seuls les STM32 vivants doivent répondre au réarmement)
+HEARTBEATS_STM32 = {
+    proto.HEARTBEAT_HAUT: "HAUT",
+    proto.HEARTBEAT_BAS: "BAS",
+    proto.HEARTBEAT_BORNE: "BORNE",
+}
+
 # Trame de réponse au réarmement -> nom du STM32
 REPONSES_REARMEMENT = {
     proto.REARMEMENT_HAUT: "HAUT",
@@ -63,6 +70,7 @@ class SupervisionMQTT:
         self._prochaine_pub_donnees = 0.0
         self._anomalies_vues = 0            # anomalies déjà traitées
         self._rearmement = None             # réarmement en cours
+        self._heartbeats_vus = {}           # STM32 -> dernier heartbeat (monotone)
 
     # ------------------------------------------------------------------
     # Démarrage
@@ -233,10 +241,26 @@ class SupervisionMQTT:
 
         sequence = self.can.next_sequence() if self.can is not None else 0
 
+        # Un STM32 absent (aucun heartbeat, ex. STM32 Haut pas branché) ne
+        # peut pas répondre : seuls les STM32 vivants doivent accepter.
+        # Moteurs branchés : le STM32 Haut doit toujours confirmer (sécurité).
+        maintenant = self.horloge.monotone()
+        requises = []
+        for carte in config.REARMEMENT_CARTES_REQUISES:
+            dernier = self._heartbeats_vus.get(carte)
+            vivant = dernier is not None and maintenant - dernier <= config.DELAI_PERTE_HEARTBEAT_S
+            if vivant or (carte == "HAUT" and config.MOTEURS_BRANCHES):
+                requises.append(carte)
+
+        ignores = [carte for carte in config.REARMEMENT_CARTES_REQUISES if carte not in requises]
+        if ignores:
+            self.journal(f"T13 : réarmement sans le(s) STM32 absent(s) : {', '.join(ignores)}")
+
         self._rearmement = {
             "sequence": sequence,
-            "reponses": {},       # nom du STM32 -> True (accepté) / False
-            "echeance": self.horloge.monotone() + config.DELAI_REARMEMENT_S,
+            "requises": requises,     # STM32 qui doivent accepter
+            "reponses": {},           # nom du STM32 -> True (accepté) / False
+            "echeance": maintenant + config.DELAI_REARMEMENT_S,
         }
 
         if self.can is not None:
@@ -250,7 +274,7 @@ class SupervisionMQTT:
             return
 
         reponses = self._rearmement["reponses"]
-        requises = config.REARMEMENT_CARTES_REQUISES
+        requises = self._rearmement["requises"]
 
         if any(reponses.get(carte) is False for carte in requises):
             self._echec_rearmement("Réarmement refusé par un STM32")
@@ -266,6 +290,12 @@ class SupervisionMQTT:
                 self.retrait.reinitialiser()
 
             if self.transactions is not None:
+                # L'opérateur a confirmé son intervention : les transactions en
+                # ERREUR reprennent (payée -> PAYEE, sinon EN_STATIONNEMENT).
+                # Sans cela, leur place resterait en défaut pour toujours.
+                for note in self.transactions.reprendre_apres_intervention():
+                    self.journal(f"T04 : {note}")
+
                 self.stationnement.reconstruire_places(self.transactions.obtenir_transactions())
 
             self.stationnement.etat_service = etats.HORS_SERVICE
@@ -284,7 +314,10 @@ class SupervisionMQTT:
         """Traite les trames CAN qui concernent la supervision."""
         can_id, donnees = message.arbitration_id, message.data
 
-        if can_id in REPONSES_REARMEMENT and self._rearmement is not None:
+        if can_id in HEARTBEATS_STM32:
+            self._heartbeats_vus[HEARTBEATS_STM32[can_id]] = self.horloge.monotone()
+
+        elif can_id in REPONSES_REARMEMENT and self._rearmement is not None:
             if donnees[0] == self._rearmement["sequence"]:
                 self._rearmement["reponses"][REPONSES_REARMEMENT[can_id]] = donnees[1] == 1
 

@@ -10,6 +10,10 @@ séquence.
 
     DEFAUT : anomalie. La séquence s'arrête et ne reprend JAMAIS seule.
 
+Une transaction déjà PAYEE (retrait interrompu par un redémarrage ou par un
+arrêt suivi d'une réinitialisation) peut être reprise avec son numéro :
+INACTIF -> AUTORISE directement, sans nouveau paiement.
+
 L'ordre des étapes mécaniques est dans config.SEQUENCE_RETRAIT.
 Chaque commande CAN suit la règle du protocole : réponse acceptée/refusée
 en 500 ms, puis résultat final distinct (terminée, interrompue ou défaut).
@@ -17,7 +21,10 @@ en 500 ms, puis résultat final distinct (terminée, interrompue ou défaut).
 Banc sans STM32 Haut (solutions temporaires de config.py) :
     MOTEURS_BRANCHES = False : aucune commande moteur; chaque étape mécanique
         est faite après DUREE_MOUVEMENT_SIMULE_S, et le véhicule est enlevé
-        de la place à la main (DELAI_PLACE_LIBRE_SANS_MOTEURS_S).
+        de la place à la main (DELAI_PLACE_LIBRE_SANS_MOTEURS_S). Si l'IR ne
+        voit pas le véhicule partir à temps (oublié, IR inconnu ou coincé),
+        le retrait se termine quand même avec une anomalie NON critique :
+        sans moteurs, rien ne justifie de verrouiller la borne.
     IR_RAMPE_PRESENT = False : la sortie est supposée libre; l'arrivée devant
         la barrière est immédiate et le départ est un délai
         (DELAI_DEPART_SANS_RAMPE_S).
@@ -95,6 +102,17 @@ class GestionRetrait:
 
         if transaction is None:
             return self._refuser("Numéro de transaction inconnu")
+
+        if transaction["etat"] == etats_transaction.PAYEE:
+            # Déjà payée : retrait interrompu (redémarrage, arrêt puis
+            # réinitialisation). Aucun nouveau paiement : on reprend.
+            self.transaction_id = transaction_id
+            self.place = transaction["place"]
+            self.etat = AUTORISE
+            self.message = "Paiement déjà reçu : récupération du véhicule"
+            self.journal(f"T12 : reprise du retrait {transaction_id:06d} (déjà payé)")
+            self.autoriser_apres_paiement()
+            return True
 
         if transaction["etat"] != etats_transaction.EN_STATIONNEMENT:
             return self._refuser("Ce véhicule ne peut pas être retiré maintenant")
@@ -231,8 +249,20 @@ class GestionRetrait:
                     self.message = "Récupération du véhicule en cours"
                 self._etape_suivante()
             elif maintenant >= self._echeance:
-                self._defaut("PLACE_NON_LIBEREE", "Le véhicule est encore détecté dans la place",
-                             place=self.place)
+                if config.MOTEURS_BRANCHES:
+                    self._defaut("PLACE_NON_LIBEREE", "Le véhicule est encore détecté dans la place",
+                                 place=self.place)
+                else:
+                    # Banc sans moteurs : le véhicule est enlevé à la main. Un
+                    # oubli ou un IR inconnu ne verrouille pas la borne.
+                    raison = "encore détecté" if self.ir.get(self.place) else "non confirmé (IR inconnu)"
+                    texte = (f"Départ du véhicule {raison} sur la place {self.place} : "
+                             f"retrait terminé sans confirmation IR")
+                    self.stationnement.ajouter_anomalie("T12", "PLACE_NON_LIBEREE", texte,
+                                                        place=self.place, critique=False)
+                    self.journal(f"T12 : {texte}")
+                    self.message = "Récupération du véhicule en cours"
+                    self._etape_suivante()
 
         elif self.etat == ATTENTE_ARRIVEE_SORTIE:
             if self.ir.get(RAMPE) is True:
