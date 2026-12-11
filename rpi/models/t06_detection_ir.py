@@ -14,9 +14,11 @@ Trames lues (protocole CAN v1.6) :
                                  DB4 bit 0 = places E1.1-E1.7 fiables,
                                  DB4 bit 1 = places E2.1-E2.7 fiables.
                                  Sans DB4 (DLC 4), DB3 vaut pour les 14.
-    0x310 IR_ENTREE_CHANGEMENT  [indice 0, présence, compteur]   (rampe, Haut)
-    0x311 IR_ENTREE_COMPLET     [présence, compteur, validité]   (rampe, Haut)
+    0x310 IR_ENTREE_CHANGEMENT  [indice 0, présence, compteur]   (rampe)
+    0x311 IR_ENTREE_COMPLET     [présence, compteur, validité]   (rampe)
     0x042 / 0x041 heartbeats du Bas et du Haut
+La rampe est lue par la carte config.CARTE_RAMPE : le Haut dans le protocole,
+le Bas sur le banc. Son compteur d'événements est séparé de celui des places.
 Trame envoyée :
     0x302 IR_LECTURE_CMD        [cible : 1 Bas, 2 Haut, 0xFF les deux]
 
@@ -67,7 +69,7 @@ NB_PLACES_PAR_ETAGE = 7         # indices 0-6 : étage 1, indices 7-13 : étage 
 
 
 class EtatsIR:
-    """États physiques des 14 places (STM32 Bas) et de la rampe (STM32 Haut)."""
+    """États physiques des 14 places (STM32 Bas) et de la rampe (config.CARTE_RAMPE)."""
 
     def __init__(self, can, stationnement, horloge, journal=print, signaler_presence=None):
         self.can = can
@@ -85,11 +87,18 @@ class EtatsIR:
         if signaler_presence is not None:
             self._abonnes.append(signaler_presence)
 
-        # Par carte : dernier compteur d'événements, heartbeat, dernière demande
+        # Carte qui lit la rampe (le Haut dans le protocole, le Bas sur le banc)
+        self._carte_rampe = getattr(config, "CARTE_RAMPE", "HAUT")
+        if self._carte_rampe not in CIBLES:
+            raise ParametreInvalide(f"CARTE_RAMPE {self._carte_rampe!r} invalide (BAS ou HAUT)")
+
+        # Par carte : heartbeat et dernière demande d'état complet
         self._suivi = {
-            carte: {"compteur": None, "vu": None, "etat": None, "demande": None}
+            carte: {"vu": None, "etat": None, "demande": None}
             for carte in ("BAS", "HAUT")
         }
+        # Dernier compteur d'événements : un par capteur, même sur une seule carte
+        self._compteurs = {"PLACES": None, "RAMPE": None}
         self._etages_fiables = 0x03     # dernière validité par étage annoncée
 
     # ------------------------------------------------------------------
@@ -117,12 +126,12 @@ class EtatsIR:
                 self.journal(f"T06 : 0x300 invalide (indice {indice}, présence {presence}), ignorée")
                 return
 
-            self._verifier_compteur("BAS", compteur)
+            self._verifier_compteur("PLACES", compteur)
             self._changer_place(*self._corriger(indice, bool(presence)))
 
         elif can_id == proto.IR_BAS_COMPLET:
             masque = donnees[0] | ((donnees[1] & 0x3F) << 8)
-            self._suivi["BAS"]["compteur"] = donnees[2]
+            self._compteurs["PLACES"] = donnees[2]
 
             # Validité par étage (DB4) si présente, sinon DB3 pour les 14 places
             if len(donnees) >= 5:
@@ -146,16 +155,18 @@ class EtatsIR:
                 self.journal(f"T06 : 0x310 invalide (indice {indice}, présence {presence}), ignorée")
                 return
 
-            self._verifier_compteur("HAUT", compteur)
+            self._verifier_compteur("RAMPE", compteur)
             self._changer_rampe(bool(presence))
 
         elif can_id == proto.IR_ENTREE_COMPLET:
-            self._suivi["HAUT"]["compteur"] = donnees[1]
+            self._compteurs["RAMPE"] = donnees[1]
 
             if donnees[2] == 1:
                 self._changer_rampe(bool(donnees[0]))
             else:
-                self._rendre_inconnu("HAUT", "état complet non fiable (validité 0)")
+                if self.rampe is not None:
+                    self.journal("T06 : rampe inconnue — état complet non fiable (validité 0)")
+                self._changer_rampe(None)
 
     def obtenir_place(self, indice: int) -> bool | None:
         """Présence physique d'une place (indice IR 0 à 13). None = inconnu."""
@@ -192,7 +203,6 @@ class EtatsIR:
         for carte, suivi in self._suivi.items():
             if suivi["vu"] is not None and maintenant - suivi["vu"] > config.DELAI_PERTE_HEARTBEAT_S:
                 suivi["vu"] = None
-                suivi["compteur"] = None
                 self._rendre_inconnu(carte, "heartbeat perdu")
 
     # ------------------------------------------------------------------
@@ -206,7 +216,6 @@ class EtatsIR:
         # Passage à « initialisation » = le STM32 redémarre : ses capteurs
         # sont inconnus jusqu'à son nouvel état complet.
         if etat == proto.HEARTBEAT_INITIALISATION and suivi["etat"] != proto.HEARTBEAT_INITIALISATION:
-            suivi["compteur"] = None
             self._rendre_inconnu(carte, "redémarrage du STM32")
 
         sortie_initialisation = suivi["etat"] == proto.HEARTBEAT_INITIALISATION
@@ -218,14 +227,18 @@ class EtatsIR:
         if etat != proto.HEARTBEAT_INITIALISATION and (revenu or sortie_initialisation):
             self._demander(carte)
 
-    def _verifier_compteur(self, carte: str, compteur: int) -> None:
-        """Un trou dans le compteur = événement perdu : redemander l'état complet."""
-        precedent = self._suivi[carte]["compteur"]
-        self._suivi[carte]["compteur"] = compteur
+    def _verifier_compteur(self, capteurs: str, compteur: int) -> None:
+        """Un trou dans le compteur = événement perdu : redemander l'état complet.
+
+        capteurs = "PLACES" (STM32 Bas) ou "RAMPE" (config.CARTE_RAMPE).
+        """
+        precedent = self._compteurs[capteurs]
+        self._compteurs[capteurs] = compteur
+        carte = "BAS" if capteurs == "PLACES" else self._carte_rampe
 
         if precedent is not None and compteur not in (precedent, (precedent + 1) & 0xFF):
-            self.journal(f"T06 : événement IR perdu sur le STM32 {carte} "
-                         f"(compteur {precedent} -> {compteur}), état complet demandé")
+            self.journal(f"T06 : événement IR perdu ({capteurs.lower()}, STM32 {carte}, "
+                         f"compteur {precedent} -> {compteur}), état complet demandé")
             self._demander(carte)
 
     def _demander(self, carte: str) -> None:
@@ -272,12 +285,16 @@ class EtatsIR:
         self._etages_fiables = etages
 
     def _rendre_inconnu(self, carte: str, raison: str) -> None:
+        """Les capteurs lus par cette carte deviennent inconnus."""
         if carte == "BAS":
+            self._compteurs["PLACES"] = None
             if any(valeur is not None for valeur in self.places):
                 self.journal(f"T06 : places inconnues — {raison}")
             for indice in range(NB_PLACES):
                 self._changer_place(indice, None)
-        else:
+
+        if carte == self._carte_rampe:
+            self._compteurs["RAMPE"] = None
             if self.rampe is not None:
                 self.journal(f"T06 : rampe inconnue — {raison}")
             self._changer_rampe(None)

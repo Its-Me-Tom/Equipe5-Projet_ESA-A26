@@ -33,6 +33,7 @@
 #include "can_esa.h"          /* PARTIE COMMUNE : gestionnaire CAN unique */
 #include "t07_eclairage.h"    /* T07 — DEL et éclairage (Tom) */
 #include "t06_detection.h"     /* T06 — détection des véhicules par IR (Bas) */
+#include "ir_rampe.h"          /* T06 — IR et DEL de la rampe (Bas) */
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -116,6 +117,9 @@ int main(void)
   /* T06 — capteurs IR des 14 places (Bas seulement) */
   IR_Init();
 
+  /* T06 — IR et DEL de la rampe (Bas seulement), séparé des places */
+  IR_Rampe_Init();
+
   /* Autres tâches : leurs fonctions d'initialisation ici */
 
   /* PARTIE COMMUNE — CAN : en dernier, quand les tâches sont prêtes à
@@ -143,6 +147,7 @@ int main(void)
     CanEsa_Task();      /* PARTIE COMMUNE : réception, heartbeat, envois */
     LED_Task();         /* T07 : clignotement, décoration, envoi aux DEL */
     IR_Task();          /* T06 : balayage des capteurs IR, trames 0x300/0x301 */
+    IR_Rampe();         /* T06 : IR et DEL de la rampe, trames 0x310/0x311 */
 
     /* Autres tâches : leur fonction ..._Task() ici */
   }

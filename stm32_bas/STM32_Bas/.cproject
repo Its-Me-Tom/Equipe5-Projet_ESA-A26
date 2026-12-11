@@ -48,6 +48,7 @@
 									<listOptionValue builtIn="false" value="../Core/Taches/T07_Eclairage"/>
 									<listOptionValue builtIn="false" value="../Drivers/BSP/APA102"/>
 									<listOptionValue builtIn="false" value="../Core/Taches/T06_Detection"/>
+									<listOptionValue builtIn="false" value="../Core/Taches/T06_Rampe"/>
 									<listOptionValue builtIn="false" value="../Drivers/BSP/TCA6416A"/>
 									<listOptionValue builtIn="false" value="../Drivers/STM32F4xx_HAL_Driver/Inc"/>
 									<listOptionValue builtIn="false" value="../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy"/>
@@ -129,6 +130,7 @@
 									<listOptionValue builtIn="false" value="../Core/Taches/T07_Eclairage"/>
 									<listOptionValue builtIn="false" value="../Drivers/BSP/APA102"/>
 									<listOptionValue builtIn="false" value="../Core/Taches/T06_Detection"/>
+									<listOptionValue builtIn="false" value="../Core/Taches/T06_Rampe"/>
 									<listOptionValue builtIn="false" value="../Drivers/BSP/TCA6416A"/>
 									<listOptionValue builtIn="false" value="../Drivers/STM32F4xx_HAL_Driver/Inc"/>
 									<listOptionValue builtIn="false" value="../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy"/>

@@ -179,6 +179,7 @@ def essai_simule():
     bus = FauxCan()
     stationnement = Stationnement(horloge)
     changements = []
+    config.CARTE_RAMPE = "BAS"      # banc : la rampe est lue par le STM32 Bas
     etats = EtatsIR(bus, stationnement, horloge, journal=info,
                     signaler_presence=lambda capteur, valeur: changements.append((capteur, valeur)))
 
@@ -253,14 +254,41 @@ def essai_simule():
     recevoir(proto.HEARTBEAT_BAS, [1, proto.HEARTBEAT_PRET])
     verifier("Demande 0x302 [01] au retour", bus.demandes(0x01), avant + 1)
 
-    etape("12. Rampe (STM32 Haut) : 0x311 puis 0x310")
+    etape("12. Rampe : 0x311 puis 0x310")
     recevoir(proto.IR_ENTREE_COMPLET, [0, 0, 1])
     verifier("Rampe libre", etats.obtenir_rampe(), False)
     recevoir(proto.IR_ENTREE_CHANGEMENT, [0, 1, 1])
     verifier("Rampe occupée", etats.obtenir_rampe(), True)
     verifier("Modèle partagé : rampe", stationnement.presence_rampe, True)
 
-    etape("13. Demande manuelle et paramètres invalides")
+    etape("13. Rampe lue par le Bas : compteur séparé, inconnue si le Bas se tait")
+    recevoir(proto.IR_BAS_COMPLET, [0, 0, 10, 1])          # places : compteur 10
+    avant = bus.demandes()
+    recevoir(proto.IR_ENTREE_CHANGEMENT, [0, 0, 2])         # rampe : compteur 1 -> 2
+    recevoir(proto.IR_BAS_CHANGEMENT, [indice_e1_3, 1, 11])  # places : compteur 10 -> 11
+    verifier("Rampe libre", etats.obtenir_rampe(), False)
+    verifier("Aucun faux « événement perdu » (compteurs séparés)", bus.demandes(), avant)
+    horloge.avancer(2)                                       # au plus une demande par seconde
+    recevoir(proto.IR_ENTREE_CHANGEMENT, [0, 1, 4])         # rampe : 3 manquant
+    verifier("Trou du compteur de la rampe : 0x302 [01] au Bas", bus.demandes(0x01) > 0 and bus.demandes() == avant + 1, True)
+    recevoir(proto.IR_ENTREE_COMPLET, [1, 4, 0])            # validité 0
+    verifier("Rampe inconnue (validité 0)", etats.obtenir_rampe(), None)
+    verifier("Places toujours connues", etats.obtenir_place(indice_e1_3), True)
+    recevoir(proto.IR_ENTREE_COMPLET, [1, 4, 1])
+    verifier("Rampe occupée de nouveau", etats.obtenir_rampe(), True)
+    horloge.avancer(2)
+    recevoir(proto.HEARTBEAT_HAUT, [0, proto.HEARTBEAT_PRET])
+    horloge.avancer(config.DELAI_PERTE_HEARTBEAT_S - 1)
+    recevoir(proto.HEARTBEAT_BAS, [2, proto.HEARTBEAT_PRET])
+    horloge.avancer(1.5)
+    etats.mettre_a_jour()                                    # Haut perdu, Bas encore vu
+    verifier("Haut perdu : rampe toujours connue", etats.obtenir_rampe(), True)
+    horloge.avancer(config.DELAI_PERTE_HEARTBEAT_S)
+    etats.mettre_a_jour()                                    # Bas perdu
+    verifier("Bas perdu : rampe inconnue", etats.obtenir_rampe(), None)
+    verifier("Bas perdu : places inconnues", etats.obtenir_place(indice_e1_3), None)
+
+    etape("14. Demande manuelle et paramètres invalides")
     etats.demander_synchronisation()
     verifier("0x302 [FF] envoyée", bus.demandes(0xFF), 1)
     for mauvais in (0, 3, "1", True):

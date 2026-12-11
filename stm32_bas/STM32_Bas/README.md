@@ -16,6 +16,11 @@ imprimante) est seulement dans `STM32_Borne` (dossiers
 `carte_config.h`, appels dans `main.c` et `can_esa.c`, UART3 à 9600 bauds
 et ADC à 480 cycles dans `usart.c`, `adc.c` et le `.ioc`).
 
+Exception : l'IR et les DEL de la rampe (PCB-09) sont seulement dans
+`STM32_Bas` (dossier `Core/Taches/T06_Rampe`, section « rampe » de
+`carte_config.h`, appels dans `main.c` et `can_esa.c`). Le protocole met
+la rampe sur le Haut, mais le Haut n'est pas branché.
+
 ## Arborescence
 
 Même organisation que le projet LitDeClous : les pilotes de matériel dans
@@ -33,6 +38,8 @@ STM32_Xxx/
 │   └── Taches/                 UN DOSSIER PAR TÂCHE
 │       ├── T06_Detection/      T06 : capteurs IR des 14 places (Bas)
 │       │   └── t06_detection.c/.h
+│       ├── T06_Rampe/          T06 : IR et DEL de la rampe (Bas seulement)
+│       │   └── ir_rampe.c/.h
 │       └── T07_Eclairage/      T07, Tom : DEL des places et éclairage
 │           └── t07_eclairage.c/.h
 └── Drivers/
@@ -120,3 +127,34 @@ interruption, pas de `HAL_Delay()` dans la boucle principale.
 - Le pilote TCA6416A (de Sam) inverse les ports dans ses fonctions par broche;
   T06 n'utilise que les fonctions par port et ne modifie pas le pilote.
 - Périphériques ajoutés au `.ioc` : I2C1, TIM2 CH2, TIM3 CH4.
+
+## Rampe en bref (STM32 Bas, `Core/Taches/T06_Rampe`)
+
+- `IR_Rampe_Init()` avant `CanEsa_Init()`, `IR_Rampe()` dans la boucle.
+  Séparé du code des 14 places.
+- PCB-09 (J1) sur les PMOD P11 et P9 du PCB-12 :
+
+  | J1 du PCB-09 | PMOD | Broche STM32 |
+  |---|---|---|
+  | 1 P3V3 | P11 br. 6 | 3,3 V |
+  | 2 IR_PWM | P11 br. 1 (IO1_T6) | PB14 = TIM12_CH1, 38 kHz |
+  | 3 IR_OUT | P11 br. 2 (IO2_T6) | PC8, entrée |
+  | 4 GLED | P9 br. 1 (IO1_T3) | PC4, sortie (DEL allumée à 0) |
+  | 5 RLED | P9 br. 4 (IO2_T3) | PB0, sortie (DEL allumée à 0) |
+  | 6 GND | P11 br. 5 | GND |
+
+- Pas sur P10 : PD12 à PD15 sont les DEL de la Discovery, utilisées pour
+  le diagnostic du CAN. P9 br. 2-3 (TX/RX) ne sont pas reliées (R5/R6 non
+  montées) et P11 br. 3-4 sont l'I2C3 de la ClickBoard du mikroBUS 1.
+- Ces broches et TIM12 ne sont pas dans le `.ioc` : `ir_rampe.c` les
+  configure lui-même. Ne pas les attribuer dans CubeMX.
+- Mesure toutes les 10 ms : porteuse allumée 600 µs puis lecture, porteuse
+  éteinte 600 µs puis vérification (sortie toujours à 0 = récepteur bloqué,
+  lecture non fiable). 3 mesures identiques pour un changement (≈ 30 ms).
+- Trames : `IR_ENTREE_CHANGEMENT` (0x310), `IR_ENTREE_COMPLET` (0x311) au
+  démarrage, sur `IR_LECTURE_CMD` (cible 1, 2 ou 0xFF), sur `SYNCHRO_CMD`,
+  toutes les 60 s et quand la validité change.
+- DEL de la rampe (règle locale, aucune trame prévue) : verte = libre,
+  rouge = véhicule, rouge clignotante = non fiable ou carte en arrêt.
+- Polarité : `RAMPE_PRESENCE_SI_RECU` dans `carte_config.h` (0 = véhicule
+  présent quand la porteuse n'est pas reçue, comme les places sur le banc).

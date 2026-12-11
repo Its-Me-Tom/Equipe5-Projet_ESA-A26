@@ -191,6 +191,33 @@
 #define T06_DELAI_RECONNEXION_MS  2000U  /* nouvel essai d'une ClickBoard muette */
 
 /* ========================================================================= */
+/* T06 — détecteur IR de la rampe et ses DEL (STM32 Bas)                     */
+/* ========================================================================= */
+/* Code dans Core/Taches/T06_Rampe. PCB-09 Rampe (J1) sur les PMOD P11 et P9 :
+ *   IR_PWM -> P11 br. 1 (PB14, TIM12_CH1)   IR_OUT -> P11 br. 2 (PC8)
+ *   GLED   -> P9  br. 1 (PC4)               RLED   -> P9  br. 4 (PB0)
+ *   P3V3   -> P11 br. 6                     GND    -> P11 br. 5
+ * Le protocole met la rampe sur le Haut; ici le Haut n'est pas branché.
+ * Une seule carte doit avoir RAMPE_ACTIVE à 1. */
+#if CARTE == CARTE_BAS
+  #define RAMPE_ACTIVE              1
+#else
+  #define RAMPE_ACTIVE              0
+#endif
+
+/* Même circuit que les places (IR928 + TSSP4038, comme le PCB-03). Sur le
+ * banc, les places reçoivent la porteuse quand il n'y a PAS de voiture.
+ * 0 : véhicule présent = porteuse NON reçue (comme les places sur le banc).
+ * 1 : véhicule présent = porteuse reçue (IR réfléchi par le véhicule).
+ * Si les DEL de la rampe sont à l'envers (rouge sans véhicule), changer ici. */
+#define RAMPE_PRESENCE_SI_RECU      0
+
+#define RAMPE_ATTENTE_US            600U   /* porteuse allumée (puis éteinte) avant la lecture */
+#define RAMPE_PERIODE_MS            10U    /* une mesure toutes les 10 ms */
+#define RAMPE_LECTURES_CONFIRMATION 3U     /* mesures identiques de suite pour un changement */
+#define RAMPE_PERIODE_COMPLET_MS    60000U /* état complet 0x311 toutes les 60 s */
+
+/* ========================================================================= */
 /* Autres tâches : ajouter ici leur section (T01, T05)                       */
 /* ========================================================================= */
 

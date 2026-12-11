@@ -33,6 +33,10 @@ from pathlib import Path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 import config
+# La séquence locale doit aller jusqu'au départ du véhicule : moteurs et IR de
+# rampe simulés par le faux STM32, même si config.py les règle pour le banc.
+config.IR_RAMPE_PRESENT = True
+config.MOTEURS_BRANCHES = True
 from controllers.service_rpi import ServiceRPi
 from format_carte import carte_vers_texte, decrire_carte
 from horloge import Horloge

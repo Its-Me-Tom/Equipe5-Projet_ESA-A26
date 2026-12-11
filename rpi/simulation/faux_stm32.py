@@ -25,8 +25,10 @@ from hardware import protocole_can as proto
 
 # Fonctions de chaque STM32 (T07 : chaque carte pilote la plaque la plus
 # proche, voir models/t07_gestion_eclairage.py)
-FONCTIONS_HAUT = {"moteurs", "ir_rampe", "eclairage_niveau2", "systeme_haut"}
+FONCTIONS_HAUT = {"moteurs", "eclairage_niveau2", "systeme_haut"}
 FONCTIONS_BAS = {"ir_places", "del_niveau2", "eclairage_niveau1", "systeme_bas"}
+# IR de la rampe : sur la carte config.CARTE_RAMPE (Bas sur le banc, Haut dans le protocole)
+(FONCTIONS_BAS if getattr(config, "CARTE_RAMPE", "HAUT") == "BAS" else FONCTIONS_HAUT).add("ir_rampe")
 FONCTIONS_BORNE = {"del_niveau1", "eclairage_niveau0", "systeme_borne"}
 TOUTES_LES_FONCTIONS = FONCTIONS_HAUT | FONCTIONS_BAS | FONCTIONS_BORNE
 
@@ -93,6 +95,7 @@ class FauxStm32:
         self.ir_places = [False] * 14
         self.ir_rampe = False
         self._compteur_ir = 0
+        self._compteur_rampe = 0         # compteur des événements de la rampe (séparé des places)
 
         # T07 : dernières consignes reçues (mémoire RAM des STM32)
         self.del_places = {}             # numéro 1-14 -> (R, V, B, mode)
@@ -166,8 +169,8 @@ class FauxStm32:
         self.ir_rampe = present
 
         if self.simule("ir_rampe"):
-            self._compteur_ir = (self._compteur_ir + 1) % 256
-            self.envoyer(proto.IR_ENTREE_CHANGEMENT, [0, int(present), self._compteur_ir])
+            self._compteur_rampe = (self._compteur_rampe + 1) % 256
+            self.envoyer(proto.IR_ENTREE_CHANGEMENT, [0, int(present), self._compteur_rampe])
 
     def _envoyer_ir_complets(self):
         """Émet les états complets (réponse à SYNCHRO_CMD / IR_LECTURE_CMD)."""
@@ -177,7 +180,7 @@ class FauxStm32:
             self.envoyer(proto.IR_BAS_COMPLET, [bas, haut, self._compteur_ir, 1])
 
         if self.simule("ir_rampe"):
-            self.envoyer(proto.IR_ENTREE_COMPLET, [int(self.ir_rampe), self._compteur_ir, 1])
+            self.envoyer(proto.IR_ENTREE_COMPLET, [int(self.ir_rampe), self._compteur_rampe, 1])
 
     # ------------------------------------------------------------------
     # Redémarrage d'une carte (essai « Redémarrage » de T07)

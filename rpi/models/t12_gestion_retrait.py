@@ -28,6 +28,10 @@ Banc sans STM32 Haut (solutions temporaires de config.py) :
     IR_RAMPE_PRESENT = False : la sortie est supposée libre; l'arrivée devant
         la barrière est immédiate et le départ est un délai
         (DELAI_DEPART_SANS_RAMPE_S).
+    IR_RAMPE_PRESENT = True et MOTEURS_BRANCHES = False : le véhicule est posé
+        sur la rampe à la main, puis enlevé (DELAI_RAMPE_SANS_MOTEURS_S pour
+        chacun). Si l'IR de la rampe ne le confirme pas à temps, le retrait
+        se termine quand même avec une anomalie NON critique.
 """
 
 import config
@@ -269,7 +273,16 @@ class GestionRetrait:
                 self.message = "Retirez votre véhicule devant la barrière"
                 self._etape_suivante()
             elif maintenant >= self._echeance:
-                self._defaut("SORTIE_NON_DETECTEE", "Véhicule non détecté à la sortie")
+                if config.MOTEURS_BRANCHES:
+                    self._defaut("SORTIE_NON_DETECTEE", "Véhicule non détecté à la sortie")
+                else:
+                    # Banc sans moteurs : le véhicule n'a pas été posé sur la
+                    # rampe (ou l'IR ne le voit pas). Pas de départ à attendre.
+                    self._sans_confirmation_rampe("SORTIE_NON_DETECTEE",
+                                                  "Arrivée du véhicule sur la rampe non détectée")
+                    if "ATTENDRE_DEPART" in config.SEQUENCE_RETRAIT:
+                        self._etape = config.SEQUENCE_RETRAIT.index("ATTENDRE_DEPART")
+                    self._etape_suivante()
 
         elif self.etat == ATTENTE_DEPART:
             if not config.IR_RAMPE_PRESENT:
@@ -280,6 +293,12 @@ class GestionRetrait:
             # L'absence prouve le départ : la présence a été confirmée à
             # l'étape précédente. Aucun délai : on attend l'utilisateur.
             elif self.ir.get(RAMPE) is False:
+                self._etape_suivante()
+
+            elif not config.MOTEURS_BRANCHES and maintenant >= self._echeance:
+                # Banc sans moteurs : véhicule oublié sur la rampe, ou IR inconnu
+                self._sans_confirmation_rampe("DEPART_NON_CONFIRME",
+                                              "Départ du véhicule de la rampe non confirmé")
                 self._etape_suivante()
 
     # ------------------------------------------------------------------
@@ -382,10 +401,17 @@ class GestionRetrait:
                 # Pas d'IR de rampe : le véhicule est supposé devant la barrière
                 self.message = "Retirez votre véhicule devant la barrière"
                 self._etape_suivante()
+            elif not config.MOTEURS_BRANCHES:
+                # Personne ne pose le véhicule sur la rampe : c'est fait à la main
+                self._echeance = maintenant + config.DELAI_RAMPE_SANS_MOTEURS_S
+                self.message = "Posez le véhicule sur la rampe de sortie"
 
         elif etape == "ATTENDRE_DEPART":
             self.etat = ATTENTE_DEPART
-            self._echeance = maintenant + config.DELAI_DEPART_SANS_RAMPE_S
+            if config.IR_RAMPE_PRESENT:
+                self._echeance = maintenant + config.DELAI_RAMPE_SANS_MOTEURS_S
+            else:
+                self._echeance = maintenant + config.DELAI_DEPART_SANS_RAMPE_S
 
         elif etape == "CLORE_TRANSACTION":
             self._clore_transaction()
@@ -484,6 +510,15 @@ class GestionRetrait:
         self.message = message
         self._commande = None
         self._echeance = None
+
+    def _sans_confirmation_rampe(self, code: str, texte: str):
+        """Banc sans moteurs : l'IR de la rampe n'a pas confirmé une étape faite
+        à la main. Anomalie NON critique : la borne n'est pas verrouillée."""
+        etat_ir = {True: "présent", False: "absent", None: "inconnu"}[self.ir.get(RAMPE)]
+        texte = f"{texte} (IR de la rampe {etat_ir}) : retrait poursuivi sans confirmation"
+        self.stationnement.ajouter_anomalie("T12", code, texte, place=self.place, critique=False)
+        self.journal(f"T12 : {texte}")
+        self.message = "Récupération du véhicule en cours"
 
     def _defaut(self, code: str, message: str, place=None, arreter_moteur: bool = False):
         """Anomalie : tout garder, attendre une intervention.
