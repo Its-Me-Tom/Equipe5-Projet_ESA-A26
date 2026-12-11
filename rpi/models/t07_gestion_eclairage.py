@@ -82,6 +82,7 @@ class GestionEclairage:
 
         self._attentes = {}        # clé -> commande qui attend son accusé
         self._cartes_en_anomalie = set()
+        self._cartes_absentes_notees = set()   # jamais vues : notées une seule fois
 
         # Suivi des heartbeats de chaque STM32
         self._suivi = {
@@ -193,8 +194,19 @@ class GestionEclairage:
             else:
                 del self._attentes[cle]
                 self.confirmations[cle] = False
+
+                # STM32 jamais vu (ex. le Haut débranché) : pas d'anomalie.
+                # Ses consignes lui seront envoyées à son premier heartbeat.
+                carte = attente["carte"]
+                if self._jamais_vue(carte):
+                    if carte not in self._cartes_absentes_notees:
+                        self._cartes_absentes_notees.add(carte)
+                        self.journal(f"T07 : STM32 {carte} pas encore vu, "
+                                     "consignes envoyées à son premier heartbeat")
+                    continue
+
                 self._signaler(attente, "SANS_ACCUSE",
-                               f"{cle} : aucun accusé du STM32 {attente['carte']}")
+                               f"{cle} : aucun accusé du STM32 {carte}")
 
         # 3) Heartbeat absent depuis trop longtemps : STM32 considéré perdu
         for carte, suivi in self._suivi.items():
@@ -240,6 +252,11 @@ class GestionEclairage:
             return True
 
         return self.confirmations.get(cle) is False
+
+    def _jamais_vue(self, carte: str) -> bool:
+        """True si aucun heartbeat de cette carte n'a encore été reçu."""
+        suivi = self._suivi.get(carte)
+        return suivi is not None and suivi["vu"] is None and suivi["etat"] is None
 
     def _traiter_heartbeat(self, carte: str, etat: int):
         suivi = self._suivi[carte]

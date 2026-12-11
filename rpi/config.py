@@ -17,7 +17,7 @@ from pathlib import Path
 # vrai lecteur RFID : SIMULER_RFID = False et les deux autres à True.
 SIMULER_RFID = False     # False = vrai lecteur ID-12LA sur l'UART
 SIMULER_CAN = False     # False = vrai bus can0 (HAT MCP2515)
-SIMULER_MQTT = True     # False = vrai broker Mosquitto
+SIMULER_MQTT = False    # False = vrai broker Mosquitto (BROKER_IP)
 
 
 # ----------------------------------------------------------------------

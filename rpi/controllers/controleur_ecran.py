@@ -25,8 +25,10 @@ Données données à l'écran :
 Le voyant CAN de l'accueil reste géré par le ServiceCan de David.
 """
 
+import signal
+
 from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QMessageBox
+from PyQt6.QtWidgets import QApplication, QMessageBox
 
 import config
 from controllers.service_rpi import ServiceRPi
@@ -89,6 +91,8 @@ class ControleurEcran:
         # PageRetrait de David émet le code à 6 chiffres saisi (texte)
         page_retrait.retrait_demande.connect(lambda code: self.demander_retrait(int(code)))
 
+        self._fermer_sur_ctrl_c()
+
         try:
             self.service = ServiceRPi()
         except Exception as erreur:
@@ -118,6 +122,24 @@ class ControleurEcran:
         self.page_suivi.accueil_clique.connect(self._retour_accueil)
         self.page_suivi.reessayer_clique.connect(self._ouvrir_saisie)
         self.page_billet.bouton_clique.connect(self._fin_billet)
+
+    def _fermer_sur_ctrl_c(self):
+        """Ctrl+C dans le terminal ferme l'application proprement.
+
+        Sans ça, Qt garde la main et Python lève KeyboardInterrupt au milieu
+        d'un événement (« Aborted »), sans arrêter le thread du service.
+        quit() déclenche aboutToQuit : shutdown() et l'arrêt du ServiceCan.
+        La minuterie rend la main à Python 5 fois par seconde pour qu'il
+        voie le signal.
+        """
+        try:
+            signal.signal(signal.SIGINT, lambda *_: QApplication.quit())
+        except ValueError:          # pas dans le thread principal (tests)
+            return
+
+        self._minuterie_signaux = QTimer()
+        self._minuterie_signaux.timeout.connect(lambda: None)
+        self._minuterie_signaux.start(200)
 
     def shutdown(self):
         """Arrête le thread du service avant de fermer l'application."""
