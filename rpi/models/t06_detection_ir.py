@@ -118,7 +118,7 @@ class EtatsIR:
                 return
 
             self._verifier_compteur("BAS", compteur)
-            self._changer_place(indice, bool(presence))
+            self._changer_place(*self._corriger(indice, bool(presence)))
 
         elif can_id == proto.IR_BAS_COMPLET:
             masque = donnees[0] | ((donnees[1] & 0x3F) << 8)
@@ -134,7 +134,10 @@ class EtatsIR:
 
             for indice in range(NB_PLACES):
                 fiable = etages & (0x01 if indice < NB_PLACES_PAR_ETAGE else 0x02)
-                self._changer_place(indice, bool(masque & (1 << indice)) if fiable else None)
+                if fiable:
+                    self._changer_place(*self._corriger(indice, bool(masque & (1 << indice))))
+                else:
+                    self._changer_place(self._corriger(indice, False)[0], None)
 
         elif can_id == proto.IR_ENTREE_CHANGEMENT:
             indice, presence, compteur = donnees[0], donnees[1], donnees[2]
@@ -235,6 +238,23 @@ class EtatsIR:
 
         suivi["demande"] = maintenant
         self.demander_synchronisation(CIBLES[carte])
+
+    def _corriger(self, indice: int, presence: bool) -> tuple:
+        """Correction de l'étage 1 sur le vrai bus (config.IR_ETAGE1_...).
+
+        Le STM32 Bas lit l'étage 1 à l'envers sur le banc : l'ordre des places
+        (E1.1 lu comme E1.7) et la présence (place vide lue « présent »).
+        La correction est faite ici pour ne pas reflasher le Bas. Jamais en
+        simulation : le faux STM32 donne déjà les bonnes valeurs.
+        """
+        if getattr(self.can, "simulate", True) or indice >= NB_PLACES_PAR_ETAGE:
+            return indice, presence
+
+        if config.IR_ETAGE1_ORDRE_INVERSE:
+            indice = NB_PLACES_PAR_ETAGE - 1 - indice
+        if config.IR_ETAGE1_PRESENCE_INVERSEE:
+            presence = not presence
+        return indice, presence
 
     def _signaler_etages(self, etages: int) -> None:
         """Écrit dans le journal quand la fiabilité d'un étage change."""

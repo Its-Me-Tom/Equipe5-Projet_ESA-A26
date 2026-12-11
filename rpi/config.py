@@ -212,6 +212,12 @@ COULEURS_DEL = {
 # ne changent pas. Le PC (T13) reçoit l'état logique ET la présence IR.
 DEL_SUIT_IR = True
 ECRAN_SUIT_IR = True
+
+# Correction des IR de l'ÉTAGE 1 (places E1.x, mikroBUS 2 du STM32 Bas),
+# faite par le RPi sur le vrai bus, sans reflasher. L'étage 2 n'est pas touché.
+# Vu sur banc : E1.1 lu comme E1.7 (ordre) et place vide lue « occupée ».
+IR_ETAGE1_ORDRE_INVERSE = True        # E1.1 <-> E1.7, E1.2 <-> E1.6, ...
+IR_ETAGE1_PRESENCE_INVERSEE = True    # présent <-> absent (pas d'obstacle = libre)
 # Démarrage : à sa première lecture IR fiable, une place VIDE voit ses
 # anciennes transactions fermées (payée -> TERMINEE, sinon ANNULEE) et
 # repart libre. Une place où un véhicule est détecté garde sa transaction.
