@@ -107,6 +107,12 @@ ACCUSE_APPLIQUE = 1
 
 
 # ----------------------------------------------------------------------
+# Luminosité ambiante (T01, STM32 Borne)
+# ----------------------------------------------------------------------
+LUMINOSITE_ETAT = 0x320         # Borne -> RPi, DLC 2 : valeur 0-4095, octet faible d'abord (500 ms)
+
+
+# ----------------------------------------------------------------------
 # Imprimante de la borne (T05) — billet de stationnement
 # ----------------------------------------------------------------------
 IMPRESSION_ETAT = 0x230         # Borne -> RPi, DLC 3 : séquence, résultat, code d'erreur
