@@ -473,14 +473,16 @@ tableau(["DEL bleue", "IR qui voit la voiture", "concorde"],
 for nom, vus in resultats.items():
     verifier(f"{nom} : l'IR voit la voiture sur la même place", vus, [nom])
 
-CORRECTION_RPI = MATERIEL_REEL and ETAGE == 1 and (
-    config.IR_ETAGE1_ORDRE_INVERSE or config.IR_ETAGE1_PRESENCE_INVERSEE)
+CORRECTION_RPI = MATERIEL_REEL and (
+    (ETAGE == 1 and (config.IR_ETAGE1_ORDRE_INVERSE or config.IR_ETAGE1_PRESENCE_INVERSEE))
+    or (ETAGE == 2 and config.IR_ETAGE2_PRESENCE_INVERSEE))
 
 if CORRECTION_RPI and any(vus != [nom] for nom, vus in resultats.items()):
     info("")
-    info("Les IR de l'étage 1 sont déjà corrigés par le RPi (config.py) :")
+    info(f"Les IR de l'étage {ETAGE} sont déjà corrigés par le RPi (config.py) :")
     info(f"    IR_ETAGE1_ORDRE_INVERSE = {config.IR_ETAGE1_ORDRE_INVERSE}")
     info(f"    IR_ETAGE1_PRESENCE_INVERSEE = {config.IR_ETAGE1_PRESENCE_INVERSEE}")
+    info(f"    IR_ETAGE2_PRESENCE_INVERSEE = {config.IR_ETAGE2_PRESENCE_INVERSEE}")
     info("Changer l'un ou l'autre dans config.py et relancer ce test (rien à flasher).")
 elif resultats and any(vus != [nom] for nom, vus in resultats.items()):
     # Canal de la ClickBoard (0-7) -> indice de place. Départ : le réglage

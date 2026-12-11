@@ -213,11 +213,14 @@ COULEURS_DEL = {
 DEL_SUIT_IR = True
 ECRAN_SUIT_IR = True
 
-# Correction des IR de l'ÉTAGE 1 (places E1.x, mikroBUS 2 du STM32 Bas),
-# faite par le RPi sur le vrai bus, sans reflasher. L'étage 2 n'est pas touché.
-# Vu sur banc : E1.1 lu comme E1.7 (ordre) et place vide lue « occupée ».
+# Correction des IR faite par le RPi sur le vrai bus, sans reflasher le Bas.
+# Vu sur banc : place vide lue « occupée » sur les deux étages (faisceau
+# coupé par la voiture, alors que le Bas suppose T06_PRESENCE_NIVEAU_BAS = 1)
+# et E1.1 lu comme E1.7. Si le Bas est reflashé avec T06_PRESENCE_NIVEAU_BAS
+# à 0, mettre les deux PRESENCE_INVERSEE à False.
 IR_ETAGE1_ORDRE_INVERSE = True        # E1.1 <-> E1.7, E1.2 <-> E1.6, ...
-IR_ETAGE1_PRESENCE_INVERSEE = True    # présent <-> absent (pas d'obstacle = libre)
+IR_ETAGE1_PRESENCE_INVERSEE = True    # étage 1 : présent <-> absent (pas d'obstacle = libre)
+IR_ETAGE2_PRESENCE_INVERSEE = True    # étage 2 : présent <-> absent (pas d'obstacle = libre)
 # Démarrage : à sa première lecture IR fiable, une place VIDE voit ses
 # anciennes transactions fermées (payée -> TERMINEE, sinon ANNULEE) et
 # repart libre. Une place où un véhicule est détecté garde sa transaction.

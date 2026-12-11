@@ -240,19 +240,22 @@ class EtatsIR:
         self.demander_synchronisation(CIBLES[carte])
 
     def _corriger(self, indice: int, presence: bool) -> tuple:
-        """Correction de l'étage 1 sur le vrai bus (config.IR_ETAGE1_...).
+        """Correction du banc sur le vrai bus (config.IR_ETAGE1_... et IR_ETAGE2_...).
 
-        Le STM32 Bas lit l'étage 1 à l'envers sur le banc : l'ordre des places
-        (E1.1 lu comme E1.7) et la présence (place vide lue « présent »).
-        La correction est faite ici pour ne pas reflasher le Bas. Jamais en
-        simulation : le faux STM32 donne déjà les bonnes valeurs.
+        Le STM32 Bas lit la présence à l'envers sur les deux étages (place vide
+        lue « présent ») et l'ordre de l'étage 1 à l'envers (E1.1 lu comme
+        E1.7). La correction est faite ici pour ne pas reflasher le Bas.
+        Jamais en simulation : le faux STM32 donne déjà les bonnes valeurs.
         """
-        if getattr(self.can, "simulate", True) or indice >= NB_PLACES_PAR_ETAGE:
+        if getattr(self.can, "simulate", True):
             return indice, presence
 
-        if config.IR_ETAGE1_ORDRE_INVERSE:
-            indice = NB_PLACES_PAR_ETAGE - 1 - indice
-        if config.IR_ETAGE1_PRESENCE_INVERSEE:
+        if indice < NB_PLACES_PAR_ETAGE:
+            if config.IR_ETAGE1_ORDRE_INVERSE:
+                indice = NB_PLACES_PAR_ETAGE - 1 - indice
+            if config.IR_ETAGE1_PRESENCE_INVERSEE:
+                presence = not presence
+        elif config.IR_ETAGE2_PRESENCE_INVERSEE:
             presence = not presence
         return indice, presence
 
