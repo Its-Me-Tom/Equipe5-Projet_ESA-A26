@@ -32,8 +32,8 @@ SIMULER_BARRIERE = False  # False = vrai servomoteur (PCA9685 du HAT, I2C 0x40).
 # (P5) » : y trouver le % fermé et le % ouvert, puis les recopier ici.
 BARRIERE_ACTIVE = True           # False = la barrière n'est jamais commandée
 BARRIERE_CANAL = 4               # P5 = PWM5 = canal 4 du PCA9685 (ServoMot.CANAL_P5)
-BARRIERE_FERMEE_PCT = 30         # % pour la barrière fermée (limite basse de la page de test)
-BARRIERE_OUVERTE_PCT = 90        # % pour la barrière ouverte (limite haute de la page de test)
+BARRIERE_FERMEE_PCT = 90         # % pour la barrière fermée (aussi au démarrage et à l'arrêt de l'app)
+BARRIERE_OUVERTE_PCT = 30        # % pour la barrière ouverte (validé sur le banc)
 BARRIERE_REESSAI_S = 10.0        # servomoteur introuvable : nouvel essai après ce délai
 
 

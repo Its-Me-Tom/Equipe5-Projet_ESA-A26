@@ -8,10 +8,14 @@ ajoute 3 octets de diagnostic à IR_ENTREE_COMPLET (0x311) :
     DB4 : mesures « porteuse reçue » parmi les 16 dernières (émetteur allumé)
     DB5 : IR_OUT à 0 parmi les 16 dernières (émetteur éteint)
 
-Le test lit la rampe VIDE, puis avec la MAIN (ou la voiture) sur la rampe,
-compare les deux et dit quoi faire : câblage, récepteur bloqué, émetteur qui
-éclaire directement le récepteur, ou valeur de RAMPE_PRESENCE_SI_RECU
-(carte_config.h du STM32 Bas) à mettre.
+Le test lit la rampe VIDE, puis avec la MAIN, puis avec la VOITURE, compare
+et dit quoi faire : câblage ou émetteur, récepteur bloqué, émetteur qui
+éclaire directement le récepteur, voiture qui ne renvoie pas l'IR, ou valeur
+de RAMPE_PRESENCE_SI_RECU (carte_config.h du STM32 Bas) à mettre.
+
+Sur le banc, les places reçoivent l'IR SANS voiture (renvoyé par la plaque
+du dessus) et le perdent AVEC la voiture : la voiture renvoie mal l'IR. Sans
+rien au-dessus de la rampe, la voiture peut donc passer inaperçue.
 
 Matériel minimal
     MATERIEL_REEL = False : aucun (trames construites par le test).
@@ -155,35 +159,46 @@ def texte_diagnostic(d: dict) -> str:
             + ("" if d["materiel"] else "  TIMER NON DÉMARRÉ"))
 
 
-def conseil(vide: dict, main: dict) -> tuple[str, str]:
-    """Compare la rampe vide et la rampe avec la main. Retourne (code, texte à afficher)."""
-    if not (vide["materiel"] and main["materiel"]):
+def conseil(vide: dict, main: dict, voiture: dict) -> tuple[str, str]:
+    """Compare la rampe vide, avec la main et avec la voiture. Retourne (code, texte)."""
+    phases = (vide, main, voiture)
+
+    if not all(d["materiel"] for d in phases):
         return ("MATERIEL", "Le timer TIM12 ou les broches de la rampe n'ont pas démarré : "
                             "Clean, Build, puis reflasher le STM32 Bas.")
 
-    if vide["bloquees_16"] >= HAUT and main["bloquees_16"] >= HAUT:
+    if all(d["bloquees_16"] >= HAUT for d in phases):
         return ("BLOQUE", "IR_OUT reste à 0 même émetteur éteint : fil IR_OUT (J1-3) touché à la "
                           "masse ou sur la mauvaise broche (doit être P11 broche 2 = PC8), ou "
                           "TSSP4038 en panne.")
 
-    if vide["recues_16"] <= BAS and main["recues_16"] <= BAS:
-        return ("JAMAIS", "Le récepteur ne voit jamais la porteuse, même avec la main : vérifier "
-                          "IR_PWM (J1-2 -> P11 broche 1 = PB14), IR_OUT (J1-3 -> P11 broche 2 = PC8), "
-                          "le 3,3 V (J1-1 -> P11 broche 6) et la masse (J1-6 -> P11 broche 5). "
-                          "Mettre la main à 2-5 cm au-dessus de l'IR928 et du TSSP4038.")
+    if all(d["recues_16"] <= BAS for d in phases):
+        return ("JAMAIS", "Le récepteur ne voit jamais la porteuse, même avec la main : regarder "
+                          "l'IR928 avec la caméra d'un cellulaire (il doit scintiller). S'il reste "
+                          "noir : IR_PWM (J1-2 -> P11 broche 1 = PB14) ou 3,3 V (J1-1 -> P11 "
+                          "broche 6). S'il scintille : IR_OUT (J1-3 -> P11 broche 2 = PC8), masse "
+                          "(J1-6 -> P11 broche 5), ou TSSP4038 mal orienté.")
 
-    if vide["recues_16"] >= HAUT and main["recues_16"] >= HAUT:
-        return ("TOUJOURS", "Le récepteur voit toujours la porteuse, avec ou sans main : l'IR928 "
-                            "éclaire directement le TSSP4038, ou un objet fixe renvoie l'IR. Masquer "
-                            "les côtés de l'émetteur (gaine, ruban noir) ou enlever l'objet.")
+    if all(d["recues_16"] >= HAUT for d in phases):
+        return ("TOUJOURS", "Le récepteur voit toujours la porteuse : l'IR928 éclaire directement "
+                            "le TSSP4038, ou un objet fixe renvoie l'IR. Masquer les côtés de "
+                            "l'émetteur (gaine, ruban noir) ou enlever l'objet.")
 
-    if vide["recues_16"] <= BAS and main["recues_16"] >= HAUT:
-        return ("SI_RECU_1", "Ça marche : l'IR est renvoyé par le véhicule. Garder "
-                             "RAMPE_PRESENCE_SI_RECU 1 dans carte_config.h (valeur actuelle).")
+    if vide["recues_16"] <= BAS and voiture["recues_16"] >= HAUT:
+        return ("SI_RECU_1", "Ça marche : la voiture renvoie l'IR. Garder RAMPE_PRESENCE_SI_RECU 1 "
+                             "dans carte_config.h (valeur actuelle).")
 
-    if vide["recues_16"] >= HAUT and main["recues_16"] <= BAS:
-        return ("SI_RECU_0", "Ça marche, mais à l'envers : le véhicule COUPE l'IR. Mettre "
+    if vide["recues_16"] >= HAUT and voiture["recues_16"] <= BAS:
+        return ("SI_RECU_0", "Ça marche, mais à l'envers : la voiture COUPE l'IR. Mettre "
                              "RAMPE_PRESENCE_SI_RECU 0 dans carte_config.h, puis reflasher le Bas.")
+
+    if vide["recues_16"] <= BAS and main["recues_16"] >= HAUT and voiture["recues_16"] <= BAS:
+        return ("VOITURE", "Le capteur marche (la main est vue) mais la voiture ne renvoie pas "
+                           "l'IR, comme sur les places. Solution 1 : coller un carton ou papier "
+                           "BLANC au-dessus du capteur de la rampe (à la hauteur des plaques "
+                           "au-dessus des places), puis mettre RAMPE_PRESENCE_SI_RECU 0 et "
+                           "reflasher le Bas. Solution 2 : coller du papier blanc sous la "
+                           "voiture (RAMPE_PRESENCE_SI_RECU 1 reste bon). Relancer ce test après.")
 
     return ("INSTABLE", "Lecture instable (entre les deux) : rapprocher la main ou la voiture "
                         "(2-5 cm), vérifier l'alignement de l'IR928 et du TSSP4038, puis relancer.")
@@ -238,17 +253,19 @@ def essai_simule():
     verifier("Aucune trame rejetée", [ligne for ligne in journal if "ignorée" in ligne], [])
 
     etape("3. Conseils selon ce que voit le capteur")
+    rien, tout = trame(0, 0, 0), trame(1, 16, 0)
     cas = [
-        ("vide 0/16, main 16/16", trame(0, 0, 0), trame(1, 16, 0), "SI_RECU_1"),
-        ("vide 16/16, main 0/16", trame(1, 16, 0), trame(0, 0, 0), "SI_RECU_0"),
-        ("toujours 0/16", trame(0, 0, 0), trame(0, 0, 0), "JAMAIS"),
-        ("toujours 16/16", trame(1, 16, 0), trame(1, 16, 0), "TOUJOURS"),
-        ("bloqué à 0 émetteur éteint", trame(1, 16, 16), trame(1, 16, 16), "BLOQUE"),
-        ("timer non démarré", trame(0, 0, 0, materiel=False), trame(0, 0, 0, materiel=False), "MATERIEL"),
-        ("entre les deux", trame(0, 7, 0), trame(0, 9, 0), "INSTABLE"),
+        ("vide 0, main 16, voiture 16", rien, tout, tout, "SI_RECU_1"),
+        ("vide 16, main 0, voiture 0", tout, rien, rien, "SI_RECU_0"),
+        ("vide 0, main 16, voiture 0", rien, tout, rien, "VOITURE"),
+        ("toujours 0/16", rien, rien, rien, "JAMAIS"),
+        ("toujours 16/16", tout, tout, tout, "TOUJOURS"),
+        ("bloqué à 0 émetteur éteint", trame(1, 16, 16), trame(1, 16, 16), trame(1, 16, 16), "BLOQUE"),
+        ("timer non démarré", trame(0, 0, 0, materiel=False), rien, rien, "MATERIEL"),
+        ("entre les deux", trame(0, 7, 0), trame(0, 9, 0), trame(0, 8, 0), "INSTABLE"),
     ]
-    for nom, vide, main, attendu in cas:
-        code, texte = conseil(lire_diagnostic(vide), lire_diagnostic(main))
+    for nom, vide, main, voiture, attendu in cas:
+        code, texte = conseil(lire_diagnostic(vide), lire_diagnostic(main), lire_diagnostic(voiture))
         verifier(f"{nom} -> {attendu}", code, attendu)
         info(texte)
 
@@ -300,23 +317,30 @@ def essai_reel():
     consigne(f"Rien sur la rampe, ne pas mettre la main ({DUREE_PHASE_S:.0f} s)")
     vide = moyenne(lire_phase(DUREE_PHASE_S))
 
-    etape("2. Main (ou voiture) sur la rampe")
+    etape("2. Main sur la rampe")
     consigne(f"Mettez la main à 2-5 cm au-dessus du capteur de la rampe et laissez-la "
              f"({DUREE_PHASE_S:.0f} s)")
     time.sleep(2.0)
     main = moyenne(lire_phase(DUREE_PHASE_S))
 
-    etape("3. Bilan")
+    etape("3. Voiture sur la rampe")
+    consigne(f"Enlevez la main et posez la VOITURE sur le capteur de la rampe ({DUREE_PHASE_S:.0f} s)")
+    time.sleep(3.0)
+    voiture = moyenne(lire_phase(DUREE_PHASE_S))
+
+    etape("4. Bilan")
     info(f"Rampe vide : {texte_diagnostic(vide)}")
     info(f"Avec main  : {texte_diagnostic(main)}")
-    code, texte = conseil(vide, main)
+    info(f"Voiture    : {texte_diagnostic(voiture)}")
+    code, texte = conseil(vide, main, voiture)
     consigne(texte)
 
-    verifier("Timer et broches de la rampe démarrés", vide["materiel"] and main["materiel"], True)
-    verifier("Le capteur réagit à la main", code in ("SI_RECU_1", "SI_RECU_0"), True)
+    verifier("Timer et broches de la rampe démarrés",
+             vide["materiel"] and main["materiel"] and voiture["materiel"], True)
+    verifier("La voiture est détectée", code in ("SI_RECU_1", "SI_RECU_0"), True)
     if code == "SI_RECU_1":
         verifier("Rampe vide lue « absente »", vide["presence"], False)
-        verifier("Main lue « présente »", main["presence"], True)
+        verifier("Voiture lue « présente »", voiture["presence"], True)
 
     can_bus.disconnect()
 
