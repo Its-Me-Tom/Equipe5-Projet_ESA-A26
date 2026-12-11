@@ -132,6 +132,7 @@
   #define T07_ID_ACCUSE_DEL       DEL_ETAGE1_ETAT
   #define T07_ID_ACCUSE_ECLAIRAGE ECLAIRAGE_NIVEAU0_ETAT
   #define T07_DISCO               0      /* inutilisé : les DEL paires sont des places */
+  #define T07_ORDRE_INVERSE       1      /* vu sur banc : E1.1 allumait la DEL de E1.7 */
 #elif CARTE == CARTE_BAS
   /* Au milieu, plaque de l'étage 2 :
    * places 8 à 14 dessus, éclairage du niveau 1 dessous */
@@ -141,6 +142,7 @@
   #define T07_ID_ACCUSE_DEL       DEL_ETAGE2_ETAT
   #define T07_ID_ACCUSE_ECLAIRAGE ECLAIRAGE_NIVEAU1_ETAT
   #define T07_DISCO               0      /* inutilisé : les DEL paires sont des places */
+  #define T07_ORDRE_INVERSE       1      /* même PCB-03 que l'étage 1 : à vérifier sur banc */
 #elif CARTE == CARTE_HAUT
   /* Tout en haut, plaque du toit : aucune place dessus, éclairage du
    * niveau 2 dessous. Les DEL paires ne servent qu'à la décoration. */
@@ -150,7 +152,11 @@
   #define T07_ID_ACCUSE_DEL       0U     /* le Haut ne répond pas à DEL_PLACE_CMD */
   #define T07_ID_ACCUSE_ECLAIRAGE ECLAIRAGE_NIVEAU2_ETAT
   #define T07_DISCO               1      /* 1 = arc-en-ciel sur les DEL paires, 0 = éteintes */
+  #define T07_ORDRE_INVERSE       0      /* sans places : l'ordre ne change rien */
 #endif
+
+/* T07_ORDRE_INVERSE : 0 = 1re place de la plaque sur la DEL 2 (près du
+ * connecteur), 1 = 1re place sur la DEL 14 (ordre des places inversé). */
 
 #define T07_NB_PLACES             7U     /* places par plaque */
 

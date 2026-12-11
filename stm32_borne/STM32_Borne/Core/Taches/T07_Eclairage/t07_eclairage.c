@@ -199,7 +199,11 @@ static void ConstruireBarre(void)
     /* DEL paires : places, ou décoration sur une plaque sans places */
     for (uint32_t i = 0; i < T07_NB_PLACES; i++)
     {
+#if T07_ORDRE_INVERSE
+        uint8_t indice = (uint8_t)(del_des_places[T07_NB_PLACES - 1U - i] - 1U);
+#else
         uint8_t indice = (uint8_t)(del_des_places[i] - 1U);
+#endif
 
         /* Arrêt prioritaire : jaune clignotant, sur toutes les cartes */
         if (arret_actif)

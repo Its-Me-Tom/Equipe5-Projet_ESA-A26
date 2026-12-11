@@ -1,11 +1,12 @@
-"""T07-09 — DEL rouge quand l'IR voit un véhicule sur une place libre.
+"""T07-09 — Les DEL suivent l'IR (état matériel prioritaire).
 
-Essai (réglage config.DEL_ROUGE_SI_IR_PRESENT) :
+Essai (réglage config.DEL_SUIT_IR) :
     - place LIBRE + IR « présent » -> DEL rouge (couleur OCCUPE);
     - le véhicule part (IR « absent ») -> DEL verte de nouveau;
-    - IR inconnu (STM32 Bas muet, ClickBoard en panne) -> rien ne change;
-    - seule la DEL change : l'état de la place reste LIBRE (écran, PC);
-    - une place RÉSERVÉE garde son bleu;
+    - place OCCUPÉE (ancienne transaction) + IR « absent » -> DEL verte;
+    - IR inconnu (STM32 Bas muet, ClickBoard en panne) -> DEL selon l'état logique;
+    - seule la DEL change : l'état de la place reste le même (écran, PC);
+    - RÉSERVÉE, MAINTENANCE et DÉFAUT gardent leur couleur;
     - réglage à False -> la DEL suit seulement l'état de la place.
 
 Ce que le terminal montre : les trames IR reçues, les trames DEL 0x340
@@ -17,7 +18,7 @@ Matériel minimal
                             plaque IR de PLACE_ESSAI + le STM32 qui porte sa DEL
                             (E1.x -> STM32 Borne, E2.x -> STM32 Bas).
 
-Exécution : python3 test_t07_09_del_rouge_si_ir_present.py
+Exécution : python3 test_t07_09_del_suit_ir.py
 """
 
 
@@ -201,10 +202,10 @@ def indice(place: str) -> int:
 # Essai en simulation
 # ======================================================================
 def essai_simule():
-    titre("T07-09 — DEL rouge quand l'IR voit un véhicule sur une place libre",
+    titre("T07-09 — Les DEL suivent l'IR (état matériel prioritaire)",
           "SIMULATION (aucun matériel)")
-    reglage = config.DEL_ROUGE_SI_IR_PRESENT
-    config.DEL_ROUGE_SI_IR_PRESENT = True
+    reglage = config.DEL_SUIT_IR
+    config.DEL_SUIT_IR = True
     can = FauxCan()
     banc = Banc(FausseHorloge(), can)
     compteur = [0]
@@ -218,10 +219,19 @@ def essai_simule():
         banc.tour()
 
     try:
-        etape("1. Démarrage : 14 places libres, IR tous absents")
+        etape("1. Démarrage : E1.4 et E2.5 OCCUPÉES par d'anciennes transactions, IR tous absents")
+        banc.stationnement.etats_places["E1.4"] = etats.PLACE_OCCUPEE
+        banc.stationnement.etats_places["E2.5"] = etats.PLACE_OCCUPEE
+        banc.tour()
+        verifier("IR encore inconnu : DEL P4 rouge (état logique)", can.couleurs.get(4), "OCCUPE")
         banc.ir.traiter_trame(proto.IR_BAS_COMPLET, bytes([0, 0, 0, 1, 0x03]))
         banc.tour()
-        verifier("14 DEL vertes", [can.couleurs.get(n) for n in range(1, 15)], ["LIBRE"] * 14)
+        verifier("14 DEL vertes (aucun véhicule détecté)",
+                 [can.couleurs.get(n) for n in range(1, 15)], ["LIBRE"] * 14)
+        verifier("E1.4 reste OCCUPEE (écran et PC)", banc.etat("E1.4"), etats.PLACE_OCCUPEE)
+        banc.stationnement.etats_places["E1.4"] = etats.PLACE_LIBRE
+        banc.stationnement.etats_places["E2.5"] = etats.PLACE_LIBRE
+        banc.tour()
 
         etape("2. Véhicule posé sur E1.3 (libre, non réservée)")
         ir("E1.3", True)
@@ -239,6 +249,11 @@ def essai_simule():
         banc.ir.traiter_trame(proto.IR_BAS_COMPLET, bytes([0, 0, 0, 0, 0x00]))
         banc.tour()
         verifier("IR inconnu : DEL P11 verte (l'état de la place)", can.couleurs.get(11), "LIBRE")
+        banc.stationnement.etats_places["E2.6"] = etats.PLACE_OCCUPEE
+        banc.tour()
+        verifier("IR inconnu : place OCCUPÉE E2.6 rouge (l'état de la place)",
+                 can.couleurs.get(13), "OCCUPE")
+        banc.stationnement.etats_places["E2.6"] = etats.PLACE_LIBRE
         banc.ir.traiter_trame(proto.IR_BAS_COMPLET, bytes([0, 0, 1, 1, 0x03]))
         banc.tour()
 
@@ -247,6 +262,12 @@ def essai_simule():
         banc.tour()
         ir("E1.5", True)
         verifier("DEL P5 bleue", can.couleurs.get(5), "RESERVE")
+        banc.stationnement.etats_places["E1.6"] = etats.PLACE_MAINTENANCE
+        banc.tour()
+        verifier("Place en MAINTENANCE sans véhicule : DEL P6 orange", can.couleurs.get(6), "MAINTENANCE")
+        banc.stationnement.etats_places["E1.6"] = etats.PLACE_DEFAUT
+        banc.tour()
+        verifier("Place en DÉFAUT sans véhicule : DEL P6 jaune", can.couleurs.get(6), "DEFAUT")
 
         etape("6. Redémarrage de la Borne : la DEL rouge est renvoyée rouge")
         ir("E1.7", True)
@@ -255,12 +276,12 @@ def essai_simule():
         verifier("DEL P7 renvoyée rouge", can.couleurs.get(7), "OCCUPE")
         verifier("DEL P1 renvoyée verte", can.couleurs.get(1), "LIBRE")
 
-        etape("7. DEL_ROUGE_SI_IR_PRESENT = False : la DEL suit seulement l'état")
-        config.DEL_ROUGE_SI_IR_PRESENT = False
+        etape("7. DEL_SUIT_IR = False : la DEL suit seulement l'état")
+        config.DEL_SUIT_IR = False
         banc.tour()
         verifier("DEL P7 verte (véhicule toujours détecté)", can.couleurs.get(7), "LIBRE")
     finally:
-        config.DEL_ROUGE_SI_IR_PRESENT = reglage
+        config.DEL_SUIT_IR = reglage
 
 
 # ======================================================================
@@ -268,10 +289,10 @@ def essai_simule():
 # ======================================================================
 def essai_reel():
     carte = "BORNE" if config.PLACES[PLACE_ESSAI]["niveau"] == 1 else "BAS"
-    titre("T07-09 — DEL rouge quand l'IR voit un véhicule sur une place libre",
+    titre("T07-09 — Les DEL suivent l'IR (état matériel prioritaire)",
           f"MATÉRIEL RÉEL (can0 + STM32 Bas pour l'IR, STM32 {carte} pour la DEL)")
-    if not config.DEL_ROUGE_SI_IR_PRESENT:
-        arreter_test("config.DEL_ROUGE_SI_IR_PRESENT est à False")
+    if not config.DEL_SUIT_IR:
+        arreter_test("config.DEL_SUIT_IR est à False")
 
     can_bus = CanManager(simulate=False)
     if not can_bus.connect():

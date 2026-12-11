@@ -20,9 +20,10 @@ Chaque commande attend un accusé (0x341/0x342, 0x350 à 0x352) dans
 config.DELAI_ACCUSE_S. Sans accusé : une retransmission, puis une anomalie
 NON critique (un éclairage en panne ne bloque pas le stationnement).
 
-Avec config.DEL_ROUGE_SI_IR_PRESENT, une place LIBRE où l'IR (T06) voit un
-véhicule a sa DEL rouge (couleur OCCUPE). L'état logique de la place ne
-change pas : seule la DEL le montre. Un IR inconnu ne change rien.
+Avec config.DEL_SUIT_IR (état matériel prioritaire), la DEL d'une place
+LIBRE ou OCCUPÉE suit l'IR fiable de T06 : véhicule détecté = rouge, place
+vide = vert. Réservée, maintenance et défaut gardent leur couleur; un IR
+inconnu laisse l'état logique. L'état logique de la place ne change pas.
 
 Les STM32 gardent les consignes en RAM seulement : après le redémarrage
 d'un STM32 (vu dans son heartbeat), toutes ses consignes sont renvoyées.
@@ -203,11 +204,15 @@ class GestionEclairage:
                 self.journal(f"T07 : heartbeat du STM32 {carte} perdu")
 
     def _etat_affiche(self, place: str, etat: str) -> str:
-        """État montré par la DEL : rouge si la place est libre mais que son
-        IR voit un véhicule (config.DEL_ROUGE_SI_IR_PRESENT)."""
-        if (config.DEL_ROUGE_SI_IR_PRESENT and etat == etats.PLACE_LIBRE
-                and self.stationnement.presence_places.get(place) is True):
-            return etats.PLACE_OCCUPEE
+        """État montré par la DEL (config.DEL_SUIT_IR : état matériel prioritaire).
+
+        Place LIBRE ou OCCUPÉE avec un IR fiable : la DEL suit l'IR.
+        """
+        presence = self.stationnement.presence_places.get(place)
+
+        if (config.DEL_SUIT_IR and presence is not None
+                and etat in (etats.PLACE_LIBRE, etats.PLACE_OCCUPEE)):
+            return etats.PLACE_OCCUPEE if presence else etats.PLACE_LIBRE
         return etat
 
     # ------------------------------------------------------------------
