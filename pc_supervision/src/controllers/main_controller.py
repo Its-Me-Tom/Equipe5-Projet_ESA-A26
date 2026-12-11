@@ -31,6 +31,7 @@ class MainController:
 
         # --- Boutons des pages ---
         view.page_commandes.commande_cliquee.connect(self.envoyer_commande_generale)
+        view.page_commandes.maintenance_cliquee.connect(self.envoyer_maintenance)
         view.page_comptes.actualiser_clique.connect(self.demander_soldes)
         view.page_comptes.crediter_clique.connect(self.ajouter_credit)
         view.page_comptes.renvoyer_clique.connect(self.renvoyer_derniere_commande)
@@ -82,7 +83,7 @@ class MainController:
     # ------------------------------------------------------------------
 
     def envoyer_commande_generale(self, nom: str):
-        """Envoie une des quatre commandes générales."""
+        """Envoie une commande générale (service, arrêt, réinitialisation)."""
         champs = {}
 
         if nom == "REINITIALISER":
@@ -90,6 +91,10 @@ class MainController:
             champs["intervention_confirmee"] = self.view.page_commandes.intervention_confirmee()
 
         self._envoyer(self.modele.construire_commande(nom, **champs))
+
+    def envoyer_maintenance(self, nom: str, place: str):
+        """Met une place en maintenance ou l'en retire."""
+        self._envoyer(self.modele.construire_commande(nom, place=place))
 
     def demander_soldes(self):
         self._envoyer(self.modele.construire_commande("CONSULTER_SOLDE"))

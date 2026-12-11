@@ -12,7 +12,8 @@ from datetime import datetime
 from src import config
 from src.mqtt_topics import MqttTopics
 
-COMMANDES_GENERALES = ("METTRE_HORS_SERVICE", "REMETTRE_EN_SERVICE", "ARRET_IMMEDIAT", "REINITIALISER")
+COMMANDES_GENERALES = ("METTRE_HORS_SERVICE", "REMETTRE_EN_SERVICE", "ARRET_IMMEDIAT", "REINITIALISER",
+                       "METTRE_EN_MAINTENANCE", "RETIRER_MAINTENANCE")
 COMMANDES_COMPTES = ("CONSULTER_SOLDE", "AJOUTER_CREDIT")
 
 # Transactions qui « tiennent » encore une place (le client n'est pas reparti)

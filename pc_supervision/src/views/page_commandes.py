@@ -3,6 +3,7 @@
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -20,9 +21,10 @@ STYLE_ARRET = "background-color: #c62828; color: white; font-weight: bold; paddi
 
 
 class PageCommandes(QWidget):
-    """Envoi des quatre commandes générales et affichage de leur effet."""
+    """Envoi des commandes générales et affichage de leur effet."""
 
-    commande_cliquee = pyqtSignal(str)     # nom de la commande
+    commande_cliquee = pyqtSignal(str)          # nom de la commande
+    maintenance_cliquee = pyqtSignal(str, str)  # (commande, place)
 
     def __init__(self):
         super().__init__()
@@ -60,6 +62,18 @@ class PageCommandes(QWidget):
         ligne_reinitialisation.addWidget(self.bouton_reinitialiser)
         disposition.addLayout(ligne_reinitialisation)
 
+        # --- Maintenance d'une place (DEL orange, place non disponible) ---
+        ligne_maintenance = QHBoxLayout()
+        ligne_maintenance.addWidget(QLabel("Place :"))
+        self.choix_place = QComboBox()
+        self.choix_place.addItems([f"E{niveau}.{angle}" for niveau in (1, 2) for angle in range(1, 8)])
+        self.bouton_maintenance = QPushButton("Mettre en maintenance")
+        self.bouton_fin_maintenance = QPushButton("Retirer de la maintenance")
+        ligne_maintenance.addWidget(self.choix_place)
+        ligne_maintenance.addWidget(self.bouton_maintenance)
+        ligne_maintenance.addWidget(self.bouton_fin_maintenance)
+        disposition.addLayout(ligne_maintenance)
+
         self.etiquette_reponse = QLabel("Réponse : ---")
         self.etiquette_reponse.setWordWrap(True)
         disposition.addWidget(self.etiquette_reponse)
@@ -84,6 +98,10 @@ class PageCommandes(QWidget):
         self.bouton_en_service.clicked.connect(lambda: self.commande_cliquee.emit("REMETTRE_EN_SERVICE"))
         self.bouton_arret.clicked.connect(lambda: self.commande_cliquee.emit("ARRET_IMMEDIAT"))
         self.bouton_reinitialiser.clicked.connect(self._reinitialiser_clique)
+        self.bouton_maintenance.clicked.connect(
+            lambda: self.maintenance_cliquee.emit("METTRE_EN_MAINTENANCE", self.choix_place.currentText()))
+        self.bouton_fin_maintenance.clicked.connect(
+            lambda: self.maintenance_cliquee.emit("RETIRER_MAINTENANCE", self.choix_place.currentText()))
 
         self.afficher_etat("INCONNU", "", "")
 
