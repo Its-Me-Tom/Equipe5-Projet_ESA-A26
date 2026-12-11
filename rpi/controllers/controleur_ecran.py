@@ -38,6 +38,7 @@ from models import t03_selection_emplacement as selection_etats
 from models import t12_gestion_retrait as etats
 # Code de David : seulement lu (constantes des états de PageParking)
 from views.page_can_test import PageCan
+from views.pages_annexes import PageMoteur
 from views.page_parking import LIBRE, MAINTENANCE, OCCUPE, RESERVE
 from views.t03_page_billet import PageBillet
 from views.t04_pages_paiement_completes import PagePaiement, PageTarification
@@ -152,9 +153,11 @@ class ControleurEcran:
     def _surveiller_page_test(self):
         """Suit les changements de page de l'écran de David.
 
-        Sa page de test CAN peut changer les couleurs des DEL et l'éclairage :
-        quand on la quitte (← Retour, accueil ou veille), T07 renvoie toutes
-        ses consignes pour remettre chaque DEL dans son état.
+        Quand on quitte une de ses pages de test (← Retour, accueil ou veille) :
+          - page de test CAN : elle a pu changer les DEL et l'éclairage,
+            T07 renvoie toutes ses consignes;
+          - page « Test moteur (P5) » : elle a bougé le servomoteur puis l'a
+            mis à 0 %, la barrière renvoie sa position (fermée ou ouverte).
         """
         self._pile = self.interface.centralWidget()
         if not isinstance(self._pile, QStackedWidget):
@@ -165,12 +168,17 @@ class ControleurEcran:
 
     def _page_changee(self, index: int):
         page = self._pile.widget(index)
-        quitte_page_test = (isinstance(self._page_precedente, PageCan)
-                            and not isinstance(page, PageCan))
+        precedente = self._page_precedente
         self._page_precedente = page
 
-        if quitte_page_test and self.service is not None:
+        if self.service is None:
+            return
+
+        if isinstance(precedente, PageCan) and not isinstance(page, PageCan):
             self.service.demander(self.service.restaurer_eclairage)
+
+        if isinstance(precedente, PageMoteur) and not isinstance(page, PageMoteur):
+            self.service.demander(self.service.restaurer_barriere)
 
     # ------------------------------------------------------------------
     # Actions de l'utilisateur : déposées dans le thread du service

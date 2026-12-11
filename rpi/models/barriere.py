@@ -83,6 +83,15 @@ class Barriere:
         elif self.position != self.voulue:
             self._appliquer()       # commande ratée plus tôt : nouvel essai après le délai
 
+    def renvoyer(self) -> None:
+        """Renvoie la position voulue au servomoteur, même si elle n'a pas changé.
+
+        Ex. au retour de la page « Test moteur (P5) » de l'écran, qui a bougé
+        le servomoteur puis l'a mis à 0 % en la quittant.
+        """
+        if config.BARRIERE_ACTIVE:
+            self._appliquer(forcer=True)
+
     def arreter(self) -> None:
         """Arrêt du service : barrière fermée (au mieux)."""
         if config.BARRIERE_ACTIVE and self.position != FERMEE:

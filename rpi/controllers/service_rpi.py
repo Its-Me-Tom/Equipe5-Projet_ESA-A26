@@ -457,6 +457,15 @@ class ServiceRPi:
         self.eclairage.renvoyer_toutes_consignes()
         self.journaliser("T07 : DEL et éclairage remis dans leur état (retour de la page de test CAN)")
 
+    def restaurer_barriere(self):
+        """Remet la barrière à sa position, ex. au retour de la page
+        « Test moteur (P5) » de l'écran."""
+        if not config.BARRIERE_ACTIVE:
+            return
+        self.barriere.renvoyer()
+        position = "ouverte" if self.barriere.voulue == "OUVERTE" else "fermée"
+        self.journaliser(f"Barrière : remise {position} (retour de la page de test moteur)")
+
     def instantane(self) -> dict:
         """Copie de tout ce que l'interface doit afficher."""
         retrait = self.retrait
