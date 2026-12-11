@@ -1,1 +1,4 @@
 operation_id,rfid,type,montant
+T000003,0008909278,debit,1100
+T000005,0008580808,debit,25
+T000006,0008582455,debit,25
