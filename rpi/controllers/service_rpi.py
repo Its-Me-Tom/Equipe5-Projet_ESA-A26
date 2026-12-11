@@ -21,6 +21,7 @@ from hardware.can_manager import CanManager
 from hardware.t02_lecteur_rfid import LecteurRFID
 from horloge import Horloge
 from models import t12_gestion_retrait as etats_retrait
+from models.barriere import Barriere
 from models.erreurs import ErreurFichier
 from models.heartbeat_rpi import HeartbeatRPi
 from models.stationnement import Stationnement
@@ -116,6 +117,10 @@ class ServiceRPi:
         )
         self.heartbeat = HeartbeatRPi(self.can, self.stationnement, self.retrait, self.horloge)
 
+        # --- Barrière (servomoteur sur P5 du HAT) : ouverte par T11 (entrée) et T12 (sortie) ---
+        self.barriere = Barriere(self.horloge, self.journaliser,
+                                 simuler=config.SIMULER_BARRIERE or self.can.simulate)
+
         # --------------------------------------------------------------
         # POINT DE BRANCHEMENT : modules des coéquipiers
         # Remplacer chaque doublure par le vrai module quand il existe.
@@ -157,6 +162,7 @@ class ServiceRPi:
             self.eclairage.mettre_a_jour,            # T07
             self.supervision.mettre_a_jour,          # T13
             self.heartbeat.mettre_a_jour,            # commun
+            self._mettre_a_jour_barriere,            # barrière (T11 entrée, T12 sortie)
         ]
 
         # Dernière carte lue (affichage)
@@ -215,11 +221,13 @@ class ServiceRPi:
             self.eclairage.definir_luminosite_niveau(niveau, intensite)
 
         self.supervision.demarrer()
+        self.barriere.demarrer()
 
         # Demande aux STM32 tous leurs états courants (SYNCHRO_CMD)
         self.can.send(proto.SYNCHRO_CMD, [0x03])
 
     def arreter(self):
+        self.barriere.arreter()
         self.mqtt.disconnect_from_broker()
         self.lecteur.deconnecter()
         self.can.disconnect()
@@ -311,6 +319,12 @@ class ServiceRPi:
         # 5) Machines à états et publications
         for tache in self.taches_boucle:
             tache()
+
+    def _mettre_a_jour_barriere(self):
+        """Ouverte pendant l'attente du véhicule au dépôt (T11) ou à la sortie (T12)."""
+        ouverte = (self.gestion_depot.attente_en_cours()
+                   or self.retrait.etat == etats_retrait.ATTENTE_DEPART)
+        self.barriere.mettre_a_jour(ouverte)
 
     def _transmettre_a_eclairage(self, message):
         """T07 reçoit l'identifiant et les données (signature du contrat)."""
@@ -463,6 +477,7 @@ class ServiceRPi:
             "places": dict(self.stationnement.etats_places),
             "presences": dict(self.stationnement.presence_places),
             "rampe": self.stationnement.presence_rampe,
+            "barriere": self.barriere.etat(),
             "del_confirmees": dict(self.eclairage.confirmations),
             "intensites": dict(self.eclairage.intensites),
             "transactions": self.transactions.obtenir_transactions(),

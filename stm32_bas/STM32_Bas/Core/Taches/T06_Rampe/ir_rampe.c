@@ -4,12 +4,13 @@
  *  T06 — détecteur IR de la rampe et ses DEL, sur le STM32 Bas.
  *  Voir ir_rampe.h pour le câblage et les trames.
  *
- *  Une mesure toutes les RAMPE_PERIODE_MS, en deux temps :
- *    1. porteuse de 38 kHz allumée, attendre RAMPE_ATTENTE_US, lire IR_OUT :
- *       0 = le TSSP4038 reçoit la porteuse;
- *    2. porteuse éteinte, attendre RAMPE_ATTENTE_US, relire IR_OUT : il doit
- *       être à 1. S'il reste à 0, le récepteur est bloqué (court-circuit,
- *       parasite à 38 kHz) : la lecture n'est pas fiable.
+ *  Une mesure toutes les RAMPE_PERIODE_MS, comme pour les 14 places :
+ *    1. porteuse de 38 kHz allumée, attendre RAMPE_ATTENTE_US, lire IR_OUT
+ *       (0 = le TSSP4038 reçoit la porteuse) : c'est la mesure;
+ *    2. porteuse éteinte, attendre RAMPE_ATTENTE_US, relire IR_OUT : cette
+ *       lecture sert seulement au diagnostic (octets 3 à 5 de 0x311). Si
+ *       IR_OUT reste à 0 sans porteuse, le récepteur est bloqué ou parasité,
+ *       mais la mesure n'est plus rejetée pour autant.
  *  La présence change seulement après RAMPE_LECTURES_CONFIRMATION mesures
  *  identiques de suite (environ 30 ms).
  *
@@ -67,7 +68,11 @@ static uint8_t  presence;               /* dernière présence validée */
 static uint8_t  valide;
 static uint8_t  candidat;
 static uint8_t  compte;                 /* mesures identiques de suite */
-static uint8_t  compte_bloque;          /* vérifications ratées de suite */
+
+/* Diagnostic brut : 1 bit par mesure, les 16 dernières */
+static uint16_t histo_allumee;          /* porteuse reçue, porteuse allumée */
+static uint16_t histo_eteinte;          /* IR_OUT à 0, porteuse éteinte */
+static uint8_t  recu_eteinte;           /* dernière lecture porteuse éteinte */
 
 static uint8_t  compteur_evenements;
 static uint8_t  validite_envoyee;
@@ -181,15 +186,39 @@ static HAL_StatusTypeDef DemarrerMateriel(void)
 /* Trames CAN                                                                */
 /* ========================================================================= */
 
+static uint8_t CompterBits(uint16_t bits)
+{
+    uint8_t n = 0U;
+
+    while (bits != 0U)
+    {
+        n += (uint8_t)(bits & 1U);
+        bits >>= 1;
+    }
+    return n;
+}
+
 static void EnvoyerComplet(void)
 {
-    uint8_t donnees[3];
+    uint8_t donnees[6];
 
     donnees[0] = (valide && presence) ? 1U : 0U;
     donnees[1] = compteur_evenements;
     donnees[2] = valide;
 
-    CanEsa_Envoyer(IR_ENTREE_COMPLET, donnees, 3U);
+    /* Diagnostic (le RPi lit seulement les 3 premiers octets pour l'état) :
+     *   DB3 bit 0 : dernière mesure, porteuse reçue (porteuse allumée)
+     *       bit 1 : dernière vérification, IR_OUT à 0 porteuse éteinte
+     *       bit 2 : timer et broches de la rampe démarrés
+     *   DB4 : mesures « reçue » parmi les 16 dernières (porteuse allumée)
+     *   DB5 : IR_OUT à 0 parmi les 16 dernières (porteuse éteinte) */
+    donnees[3] = (uint8_t)((recu_allumee ? 0x01U : 0U) |
+                           (recu_eteinte ? 0x02U : 0U) |
+                           (materiel_ok ? 0x04U : 0U));
+    donnees[4] = CompterBits(histo_allumee);
+    donnees[5] = CompterBits(histo_eteinte);
+
+    CanEsa_Envoyer(IR_ENTREE_COMPLET, donnees, 6U);
     validite_envoyee = valide;
     dernier_complet = HAL_GetTick();
 }
@@ -210,12 +239,6 @@ static void EnvoyerChangement(uint8_t nouvelle)
 /* ========================================================================= */
 /* Filtre                                                                    */
 /* ========================================================================= */
-
-static void Invalider(void)
-{
-    valide = 0U;
-    compte = 0U;
-}
 
 static void Filtrer(uint8_t lecture)
 {
@@ -294,24 +317,13 @@ static void Mesurer(void)
                 break;
             }
 
-            if (PorteuseRecue())
-            {
-                /* Toujours à 0 sans porteuse : récepteur bloqué ou parasité */
-                if (compte_bloque < 0xFFU)
-                {
-                    compte_bloque++;
-                }
-                if (compte_bloque >= RAMPE_LECTURES_CONFIRMATION)
-                {
-                    Invalider();
-                }
-            }
-            else
-            {
-                compte_bloque = 0U;
-                Filtrer(RAMPE_PRESENCE_SI_RECU ? recu_allumee
-                                               : (uint8_t)!recu_allumee);
-            }
+            /* Diagnostic seulement : la mesure est celle de l'étape 1 */
+            recu_eteinte = PorteuseRecue();
+            histo_allumee = (uint16_t)((histo_allumee << 1) | recu_allumee);
+            histo_eteinte = (uint16_t)((histo_eteinte << 1) | recu_eteinte);
+
+            Filtrer(RAMPE_PRESENCE_SI_RECU ? recu_allumee
+                                           : (uint8_t)!recu_allumee);
             etape = ETAPE_ATTENTE;
             break;
 
@@ -357,7 +369,10 @@ void IR_Rampe_Init(void)
     presence = 0U;
     valide = 0U;
     compte = 0U;
-    compte_bloque = 0U;
+    recu_allumee = 0U;
+    recu_eteinte = 0U;
+    histo_allumee = 0U;
+    histo_eteinte = 0U;
     compteur_evenements = 0U;
     validite_envoyee = 0U;
     complet_demande = 0U;

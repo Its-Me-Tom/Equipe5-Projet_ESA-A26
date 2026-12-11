@@ -22,7 +22,9 @@
  *
  *  Trames envoyées (protocole v1.6, prévues pour le Haut, envoyées ici par le Bas) :
  *    IR_ENTREE_CHANGEMENT 0x310 : indice 0, présence, compteur d'événements
- *    IR_ENTREE_COMPLET    0x311 : présence, compteur, validité
+ *    IR_ENTREE_COMPLET    0x311 : présence, compteur, validité, puis 3 octets
+ *                                 de diagnostic (voir EnvoyerComplet() dans
+ *                                 ir_rampe.c; le RPi lit seulement les 3 premiers)
  *  L'état complet part après la validation au démarrage, à chaque
  *  changement de validité, sur IR_LECTURE_CMD (cible 1, 2 ou 0xFF) ou
  *  SYNCHRO_CMD, et toutes les 60 s.

@@ -65,6 +65,10 @@ class GestionDepot:
     def en_attente(self, transaction_id: int) -> bool:
         return transaction_id in self._attentes
 
+    def attente_en_cours(self) -> bool:
+        """Au moins un dépôt attend son véhicule (la barrière d'entrée est ouverte)."""
+        return bool(self._attentes)
+
     def reprendre(self, transactions: list) -> None:
         """Au démarrage : les transactions CREEE attendent de nouveau leur véhicule."""
         if not config.DEPOT_ATTEND_IR:

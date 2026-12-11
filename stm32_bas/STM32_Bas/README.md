@@ -148,13 +148,19 @@ interruption, pas de `HAL_Delay()` dans la boucle principale.
   montées) et P11 br. 3-4 sont l'I2C3 de la ClickBoard du mikroBUS 1.
 - Ces broches et TIM12 ne sont pas dans le `.ioc` : `ir_rampe.c` les
   configure lui-même. Ne pas les attribuer dans CubeMX.
-- Mesure toutes les 10 ms : porteuse allumée 600 µs puis lecture, porteuse
-  éteinte 600 µs puis vérification (sortie toujours à 0 = récepteur bloqué,
-  lecture non fiable). 3 mesures identiques pour un changement (≈ 30 ms).
+- Mesure toutes les 10 ms, comme les places : porteuse allumée 600 µs puis
+  lecture. La porteuse est ensuite éteinte 600 µs et IR_OUT relu, pour le
+  diagnostic seulement. 3 mesures identiques pour un changement (≈ 30 ms).
 - Trames : `IR_ENTREE_CHANGEMENT` (0x310), `IR_ENTREE_COMPLET` (0x311) au
   démarrage, sur `IR_LECTURE_CMD` (cible 1, 2 ou 0xFF), sur `SYNCHRO_CMD`,
   toutes les 60 s et quand la validité change.
+- 0x311 a 6 octets : les 3 du protocole, puis 3 de diagnostic (DB3 : bit 0
+  porteuse reçue, bit 1 IR_OUT à 0 émetteur éteint, bit 2 timer démarré;
+  DB4 : porteuse reçue sur les 16 dernières mesures; DB5 : IR_OUT à 0
+  émetteur éteint sur les 16 dernières). Le RPi lit seulement les 3 premiers.
+  `rpi/tests_rpi/test_T06/test_t06_03_rampe.py` les affiche et dit quoi faire.
 - DEL de la rampe (règle locale, aucune trame prévue) : verte = libre,
   rouge = véhicule, rouge clignotante = non fiable ou carte en arrêt.
-- Polarité : `RAMPE_PRESENCE_SI_RECU` dans `carte_config.h` (0 = véhicule
-  présent quand la porteuse n'est pas reçue, comme les places sur le banc).
+- Polarité : `RAMPE_PRESENCE_SI_RECU` dans `carte_config.h` (1 = véhicule
+  présent quand la porteuse est reçue, IR renvoyé par le véhicule; 0 =
+  l'inverse). Le test T06-03 indique la bonne valeur.

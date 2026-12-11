@@ -205,14 +205,16 @@
   #define RAMPE_ACTIVE              0
 #endif
 
-/* Même circuit que les places (IR928 + TSSP4038, comme le PCB-03). Sur le
- * banc, les places reçoivent la porteuse quand il n'y a PAS de voiture.
- * 0 : véhicule présent = porteuse NON reçue (comme les places sur le banc).
- * 1 : véhicule présent = porteuse reçue (IR réfléchi par le véhicule).
- * Si les DEL de la rampe sont à l'envers (rouge sans véhicule), changer ici. */
-#define RAMPE_PRESENCE_SI_RECU      0
+/* Même circuit que les places (IR928 + TSSP4038, comme le PCB-03).
+ * 1 : véhicule présent = porteuse reçue (IR réfléchi par le véhicule). Sur le
+ *     banc, la rampe était rouge sans véhicule avec 0 : rien au-dessus de la
+ *     rampe ne renvoie l'IR, contrairement aux places (plaque au-dessus).
+ * 0 : véhicule présent = porteuse NON reçue.
+ * Si les DEL de la rampe sont à l'envers, changer ici et reflasher.
+ * test_t06_03_rampe.py (RPi) affiche ce que lit le capteur et la bonne valeur. */
+#define RAMPE_PRESENCE_SI_RECU      1
 
-#define RAMPE_ATTENTE_US            600U   /* porteuse allumée (puis éteinte) avant la lecture */
+#define RAMPE_ATTENTE_US            600U   /* porteuse allumée avant la lecture (puis éteinte avant le diagnostic) */
 #define RAMPE_PERIODE_MS            10U    /* une mesure toutes les 10 ms */
 #define RAMPE_LECTURES_CONFIRMATION 3U     /* mesures identiques de suite pour un changement */
 #define RAMPE_PERIODE_COMPLET_MS    60000U /* état complet 0x311 toutes les 60 s */

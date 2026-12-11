@@ -3,7 +3,7 @@
 Tout ce qui peut changer d'un banc à l'autre est ici. Les autres fichiers
 ne contiennent aucune valeur « magique » : ils lisent ce fichier.
 
-Les tests (test_*.py) ne lisent PAS les trois SIMULER_... ci-dessous :
+Les tests (test_*.py) ne lisent PAS les SIMULER_... ci-dessous :
 chacun a son propre interrupteur MATERIEL_REEL en haut du fichier.
 """
 
@@ -18,6 +18,23 @@ from pathlib import Path
 SIMULER_RFID = False     # False = vrai lecteur ID-12LA sur l'UART
 SIMULER_CAN = False     # False = vrai bus can0 (HAT MCP2515)
 SIMULER_MQTT = False    # False = vrai broker Mosquitto (BROKER_IP)
+SIMULER_BARRIERE = False  # False = vrai servomoteur (PCA9685 du HAT, I2C 0x40).
+                          # Le servomoteur est aussi simulé quand le CAN est simulé.
+
+
+# ----------------------------------------------------------------------
+# Barrière (servomoteur sur P5 du HAT Pi-CAN_PWM, PCB-10) — models/barriere.py
+# ----------------------------------------------------------------------
+# Ouverte pendant que T11 attend le véhicule sur sa place (entrée), et quand
+# T12 attend que le client reprenne son véhicule sur la rampe (sortie).
+# Pilote : hardware/ServoMot.py (David), à sa fréquence (ServoMot.FREQUENCE_HZ).
+# Positions en % de rapport cyclique, comme le curseur de la page « Test moteur
+# (P5) » : y trouver le % fermé et le % ouvert, puis les recopier ici.
+BARRIERE_ACTIVE = True           # False = la barrière n'est jamais commandée
+BARRIERE_CANAL = 4               # P5 = PWM5 = canal 4 du PCA9685 (ServoMot.CANAL_P5)
+BARRIERE_FERMEE_PCT = 30         # % pour la barrière fermée (limite basse de la page de test)
+BARRIERE_OUVERTE_PCT = 90        # % pour la barrière ouverte (limite haute de la page de test)
+BARRIERE_REESSAI_S = 10.0        # servomoteur introuvable : nouvel essai après ce délai
 
 
 # ----------------------------------------------------------------------
