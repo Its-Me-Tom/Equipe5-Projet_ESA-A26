@@ -114,7 +114,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
   uint32_t button_timer = 0;
   Bras_Init();
-/*
+
 ClickBoard_HandleTypeDef clickboard_io = {0};
 DetecteurEtage_HandleTypeDef detecteurs = {0};
 
@@ -138,12 +138,14 @@ if (Detecteur_Etage_Init(
 if (Elevation_Init(&detecteurs) != HAL_OK)
 {
     Error_Handler();
-}*/
+}
   GPIO_PinState button_state = GPIO_PIN_RESET;
   GPIO_PinState button_last_read = GPIO_PIN_RESET;
   uint8_t PositionActuelle = 0;
   uint8_t masque = 0;
   uint8_t etape = 1;
+  uint8_t Flag = 0;
+  uint8_t sous_etape;
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -151,9 +153,9 @@ if (Elevation_Init(&detecteurs) != HAL_OK)
   while (1)
   {
 	  // Update motors
-	      //Stepper_Update();
+	      Stepper_Update();
 	      Bras_Update();
-	      //Elevation_Update();
+	      Elevation_Update();
 
 
 
@@ -180,99 +182,113 @@ if (Elevation_Init(&detecteurs) != HAL_OK)
 	              // Button pressed
 	              if(button_state == GPIO_PIN_SET)
 	              {
-            		  if (etape > 2)
-            		  {
-            			  etape = 1;
-            		  }
-            		  if (etape == 1)
-            		  {
-            			  Bras_Deployer();
-            		  }
-            		  else
-            		  {
-            			  Bras_Retracter();
-            		  }
-            		  etape ++;
-	            	  /*
-	            	  if (!Stepper_IsBusy(Moteur_ROT))
+
+	            	  if (!Stepper_IsBusy(Moteur_ROT) && !Stepper_IsBusy(Moteur_ASC))
 	            	  {
 
-
-
-	            		  if (etape > 3)
-	            		  {
-	            			  etape =1;
-	            		  }
-	            		  switch (etape)
-	            		  {
-	            		  case 1:
-	            			  Elevation_AllerNiveau(ELEVATION_NIVEAU_1);
-	            			  break;
-
-	            		  case 2:
-	            			  Elevation_AllerNiveau(ELEVATION_NIVEAU_2);
-	            			  break;
-
-	            		  case 3:
-	            			  Elevation_AllerNiveau(ELEVATION_NIVEAU_3);
-	            			  break;
-	            		  }
-	            		  etape ++;
 
 
 	            		  if (etape > 7)
 	            		  {
 	            			  etape = 1;
 	            		  }
-	            		  if (PositionActuelle == 0)
+	            		  switch (etape)
 	            		  {
-	            			  Rotation_DeplacerVers(etape, &PositionActuelle);
-	            			  etape ++;
-	            		  }
-	            		  else if (PositionActuelle <= 7)
-	            		  {
+	            		  case 1:
+
+	            			  Elevation_AllerNiveau(ELEVATION_NIVEAU_2);
+	            			  break;
+
+	            		  case 2:
+	            			  Rotation_DeplacerVers(3, &PositionActuelle);
+	            			  break;
+
+	            		  case 3:
+	            			  Bras_Deployer();
+	            			  break;
+
+	            		  case 4:
+	            			  Bras_Retracter();
+	            			  break;
+
+	            		  case 5:
 	            			  Rotation_DeplacerVers(0, &PositionActuelle);
+	            			  break;
+
+	            		  case 6:
+	            			  Elevation_AllerNiveau(ELEVATION_NIVEAU_1);
+	            			  break;
 	            		  }
+	            		  etape ++;
 
-	            	  } */
+	            	  }
 	              }
 	          }
 	      }
-
-
 	      /*
-	      static uint8_t detection_deja_traitee = 0;
-
-	      if (Detecteur_Etage_LireTous(&detecteurs, &masque) == HAL_OK)
+	      switch (Flag)
 	      {
-	          uint8_t capteur_actif = ((masque & 0x07) != 0);
+	      case 1:
+	    	  if (!Stepper_IsBusy(Moteur_ROT) && !Stepper_IsBusy(Moteur_ASC))
+	    	  {
+	    		  switch (sous_etape)
+	    		  {
+	    		  case 0:
+	    			  Elevation_AllerNiveau(ELEVATION_NIVEAU_2);
+	    			  sous_etape ++;
+	    			  break;
 
-	          // Détection d'un nouveau passage à l'état actif
-	          if (capteur_actif && !detection_deja_traitee)
-	          {
-	              detection_deja_traitee = 1;
+	    		  case 1:
+	    			  Elevation_DecalageHaut();
+	    			  sous_etape = 0;
+	    			  Flag = 0;
+	    			  break;
+	    		  }
+	    	  }
+	    	  break;
 
-	              // Ne pas interrompre un moteur déjà en mouvement
-	              if (!Stepper_IsBusy(Moteur_ROT))
-	              {
-	                  if (PositionActuelle == 0)
-	                  {
-	                      Rotation_DeplacerVers(2, &PositionActuelle);
-	                  }
-	                  else if (PositionActuelle <= 7)
-	                  {
-	                      Rotation_DeplacerVers(0, &PositionActuelle);
-	                  }
-	              }
-	          }
+	      case 2:
+	    	  if (!Stepper_IsBusy(Moteur_ROT) && !Stepper_IsBusy(Moteur_ASC))
+	    	  {
+	    		  switch (sous_etape)
+	    		  {
+	    		  case 0:
+	    			  Elevation_Deposer_Initial();
+	    			  sous_etape ++;
+	    			  break;
 
-	          // Réarmement lorsque tous les détecteurs sont inactifs
-	          if (!capteur_actif)
-	          {
-	              detection_deja_traitee = 0;
-	          }
-	      }
-	      */
+	    		  case 1:
+	    			  Elevation_Deposer_Middle();
+	    			  sous_etape ++;
+	    			  break;
+
+	    		  case 2:
+	    			  Elevation_Deposer_Final();
+	    			  sous_etape = 0;
+	    			  Flag = 0;
+	    		  }
+	    	  }
+	    	  break;
+
+	      case 3:
+
+	    	  break;
+
+	      case 4:
+
+	    	  break;
+
+	      case 5:
+
+	    	  break;
+
+	      default:
+	    	  Flag = 0;
+	    	  break;
+	      }*/
+
+
+
 
     /* USER CODE END WHILE */
     MX_USB_HOST_Process();

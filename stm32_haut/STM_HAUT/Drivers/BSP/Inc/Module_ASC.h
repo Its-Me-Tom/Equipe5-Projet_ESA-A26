@@ -36,5 +36,13 @@ MouvementEtat Elevation_ObtenirEtat(void);
 uint8_t Elevation_ObtenirNiveau(void);
 PositionFiabilite Elevation_ObtenirFiabilite(void);
 uint8_t Elevation_ObtenirDefaut(void);
+MouvementDemarrage Elevation_DecalageHaut(void);
+MouvementDemarrage Elevation_ReplacerHaut(void);
+MouvementDemarrage Elevation_Prendre_Initial(void);
+MouvementDemarrage Elevation_Prendre_Middle(void);
+MouvementDemarrage Elevation_Prendre_Final(void);
+MouvementDemarrage Elevation_Deposer_Initial(void);
+MouvementDemarrage Elevation_Deposer_Middle(void);
+MouvementDemarrage Elevation_Deposer_Final(void);
 
 #endif /* BSP_INC_MODULE_ASC_H_ */
