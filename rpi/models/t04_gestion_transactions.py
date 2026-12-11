@@ -329,6 +329,35 @@ class GestionTransactions:
         self._sauvegarder()
         return True
 
+    def fermer_sans_vehicule(self, transaction_id: int, raison: str) -> str | None:
+        """Ferme une transaction dont la place est vide (IR fiable).
+
+        État matériel prioritaire : une ancienne transaction ne doit pas
+        laisser une place vide occupée ou en défaut.
+            - déjà payée (rfid_paiement connu) -> TERMINEE (fin = maintenant);
+            - pas payée -> ANNULEE.
+        Une réservation (CREEE) n'est pas touchée : T11 attend le véhicule.
+        Retourne le nouvel état, ou None si la transaction n'était pas ouverte.
+        """
+        transaction = self._exiger_etat(
+            transaction_id, [EN_STATIONNEMENT, PAIEMENT_EN_ATTENTE, PAYEE, RETRAIT_EN_COURS, ERREUR]
+        )
+
+        if transaction is None:
+            return None
+
+        transaction["erreur"] = f"{raison} (état précédent : {transaction['etat']})"
+
+        if transaction.get("rfid_paiement"):
+            transaction["etat"] = TERMINEE
+            transaction["fin"] = self.horloge.maintenant()
+        else:
+            transaction["etat"] = ANNULEE
+
+        self._echeances.pop(transaction_id, None)
+        self._sauvegarder()
+        return transaction["etat"]
+
     def suspendre(self, transaction_id: int, raison: str) -> bool:
         """Met la transaction en ERREUR sans effacer le paiement."""
         transaction = self._transactions.get(transaction_id)

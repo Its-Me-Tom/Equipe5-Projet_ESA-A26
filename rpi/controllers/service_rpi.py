@@ -123,6 +123,8 @@ class ServiceRPi:
         # T06 (IR, partie RPi) : états physiques des 14 places et de la rampe
         self.etats_ir = EtatsIR(self.can, self.stationnement, self.horloge, self.journaliser,
                                 signaler_presence=self.retrait.traiter_presence_ir)
+        self._places_a_verifier = set()     # places pas encore vues par l'IR depuis le démarrage
+        self.etats_ir.abonner(self._verifier_place_au_demarrage)
 
         # T03 + T11 (dépôt) — doublure
         self.depot = DepotSimule(self.stationnement, self.transactions, self.horloge)
@@ -203,6 +205,10 @@ class ServiceRPi:
         self.gestion_depot.reprendre(self.transactions.obtenir_transactions())
         self._remettre_vehicules_simules()
 
+        # État matériel prioritaire : chaque place est vérifiée à sa première
+        # lecture IR fiable (voir _verifier_place_au_demarrage)
+        self._places_a_verifier = set(config.PLACES) if config.DEMARRAGE_SELON_IR else set()
+
         # Éclairage blanc des trois niveaux (T07). Les DEL des places
         # suivent au premier tour de boucle (eclairage.mettre_a_jour).
         for niveau, intensite in config.INTENSITE_ECLAIRAGE.items():
@@ -228,8 +234,47 @@ class ServiceRPi:
             return
 
         for nom, etat in self.stationnement.etats_places.items():
-            if etat == "OCCUPE":
+            if etat in ("OCCUPE", "DEFAUT"):
                 self.faux_stm32.ir_places[config.PLACES[nom]["indice_ir"]] = True
+
+    def _verifier_place_au_demarrage(self, capteur: str, present):
+        """Première lecture IR fiable d'une place depuis le démarrage.
+
+        État matériel prioritaire (config.DEMARRAGE_SELON_IR) : si la place
+        est VIDE, ses anciennes transactions (occupée, payée, en erreur...)
+        sont fermées par T04 et la place repart libre, au lieu de rester
+        occupée ou en défaut sans véhicule. Une place où l'IR voit un
+        véhicule garde sa transaction. Une réservation (CREEE) et un retrait
+        en cours ne sont pas touchés.
+        """
+        if capteur not in self._places_a_verifier or present is None:
+            return
+
+        self._places_a_verifier.discard(capteur)
+
+        if present:
+            return
+
+        retrait_actif = self.retrait.transaction_id if self.retrait.etat != "INACTIF" else None
+        fermees = []
+
+        for transaction in self.transactions.obtenir_transactions():
+            if transaction["place"] != capteur or transaction["id"] == retrait_actif:
+                continue
+
+            etat = self.transactions.fermer_sans_vehicule(
+                transaction["id"], "Fermée au démarrage : aucun véhicule détecté"
+            )
+            if etat is not None:
+                fermees.append(f"{transaction['id']:06d} -> {etat}")
+
+        if not fermees:
+            return
+
+        if self.stationnement.etats_places.get(capteur) in ("OCCUPE", "DEFAUT"):
+            self.stationnement.etats_places[capteur] = "LIBRE"
+
+        self.journaliser(f"Démarrage : {capteur} vide, transaction(s) fermée(s) : {', '.join(fermees)}")
 
     # ------------------------------------------------------------------
     # Boucle

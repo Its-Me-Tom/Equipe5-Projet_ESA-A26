@@ -210,10 +210,14 @@ class ControleurEcran:
         (ni DEL, ni service) : quand la page des places est affichée et ne
         montre pas les vrais états, ils sont remis.
         """
-        places = {
-            config.PLACES[nom]["numero"]: ETATS_ECRAN.get(etat, MAINTENANCE)
-            for nom, etat in instantane["places"].items()
-        }
+        presences = instantane.get("presences", {})
+        places = {}
+
+        for nom, etat in instantane["places"].items():
+            if config.ECRAN_SUIT_IR:          # état matériel prioritaire, comme la DEL
+                etat = stationnement.etat_selon_ir(etat, presences.get(nom))
+            places[config.PLACES[nom]["numero"]] = ETATS_ECRAN.get(etat, MAINTENANCE)
+
         ecran_different = self.page_parking.isVisible() and any(
             self.page_parking.etat(numero) != etat for numero, etat in places.items()
         )

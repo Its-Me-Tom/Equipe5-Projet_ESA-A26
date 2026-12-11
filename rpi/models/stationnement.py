@@ -24,6 +24,17 @@ HORS_SERVICE = "HORS_SERVICE"
 ARRET_VERROUILLE = "ARRET_VERROUILLE"      # intervention requise
 
 
+def etat_selon_ir(etat: str, presence: bool | None) -> str:
+    """État matériel prioritaire : place LIBRE ou OCCUPÉE avec un IR fiable.
+
+    Véhicule détecté -> OCCUPE, place vide -> LIBRE. Réservée, maintenance
+    et défaut ne changent pas; IR inconnu (None) = état logique.
+    """
+    if presence is not None and etat in (PLACE_LIBRE, PLACE_OCCUPEE):
+        return PLACE_OCCUPEE if presence else PLACE_LIBRE
+    return etat
+
+
 class Stationnement:
     """États des 14 places, des détecteurs IR et de la borne."""
 

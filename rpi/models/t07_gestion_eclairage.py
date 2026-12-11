@@ -220,12 +220,9 @@ class GestionEclairage:
 
         Place LIBRE ou OCCUPÉE avec un IR fiable : la DEL suit l'IR.
         """
-        presence = self.stationnement.presence_places.get(place)
-
-        if (config.DEL_SUIT_IR and presence is not None
-                and etat in (etats.PLACE_LIBRE, etats.PLACE_OCCUPEE)):
-            return etats.PLACE_OCCUPEE if presence else etats.PLACE_LIBRE
-        return etat
+        if not config.DEL_SUIT_IR:
+            return etat
+        return etats.etat_selon_ir(etat, self.stationnement.presence_places.get(place))
 
     # ------------------------------------------------------------------
     # Redémarrage d'un STM32
