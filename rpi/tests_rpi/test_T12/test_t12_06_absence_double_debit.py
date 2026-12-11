@@ -30,6 +30,10 @@ from pathlib import Path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 import config
+# Ces tests valident la séquence complète : IR de rampe et moteurs présents
+# (simulés par le faux STM32), même si config.py les désactive pour le banc.
+config.IR_RAMPE_PRESENT = True
+config.MOTEURS_BRANCHES = True
 from controllers.service_rpi import ServiceRPi
 from format_carte import carte_vers_texte, decrire_carte
 from hardware.t02_lecteur_rfid import LecteurRFID

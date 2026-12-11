@@ -13,6 +13,14 @@ séquence.
 L'ordre des étapes mécaniques est dans config.SEQUENCE_RETRAIT.
 Chaque commande CAN suit la règle du protocole : réponse acceptée/refusée
 en 500 ms, puis résultat final distinct (terminée, interrompue ou défaut).
+
+Banc sans STM32 Haut (solutions temporaires de config.py) :
+    MOTEURS_BRANCHES = False : aucune commande moteur; chaque étape mécanique
+        est faite après DUREE_MOUVEMENT_SIMULE_S, et le véhicule est enlevé
+        de la place à la main (DELAI_PLACE_LIBRE_SANS_MOTEURS_S).
+    IR_RAMPE_PRESENT = False : la sortie est supposée libre; l'arrivée devant
+        la barrière est immédiate et le départ est un délai
+        (DELAI_DEPART_SANS_RAMPE_S).
 """
 
 import config
@@ -167,7 +175,7 @@ class GestionRetrait:
             self.message = "Arrêt verrouillé"
             return False
 
-        if self.ir.get(RAMPE) is not False:
+        if config.IR_RAMPE_PRESENT and self.ir.get(RAMPE) is not False:
             # Présent ou inconnu : la zone de sortie n'est pas déclarée libre
             self.message = "Zone de sortie occupée ou inconnue"
             return False
@@ -206,7 +214,11 @@ class GestionRetrait:
 
         elif self.etat == MOUVEMENT:
             if self._commande is not None and maintenant >= self._commande["echeance"]:
-                if self._commande["acceptee"]:
+                if self._commande["simulee"]:
+                    # Moteurs absents : l'étape est considérée faite
+                    self._commande = None
+                    self._etape_suivante()
+                elif self._commande["acceptee"]:
                     # Le moteur bouge peut-être encore : on l'arrête
                     self._defaut("MOUVEMENT_NON_TERMINE", "Mouvement non terminé à temps",
                                  arreter_moteur=True)
@@ -215,6 +227,8 @@ class GestionRetrait:
 
         elif self.etat == ATTENTE_PLACE_LIBRE:
             if self.ir.get(self.place) is False:
+                if not config.MOTEURS_BRANCHES:
+                    self.message = "Récupération du véhicule en cours"
                 self._etape_suivante()
             elif maintenant >= self._echeance:
                 self._defaut("PLACE_NON_LIBEREE", "Le véhicule est encore détecté dans la place",
@@ -228,9 +242,14 @@ class GestionRetrait:
                 self._defaut("SORTIE_NON_DETECTEE", "Véhicule non détecté à la sortie")
 
         elif self.etat == ATTENTE_DEPART:
+            if not config.IR_RAMPE_PRESENT:
+                # Pas d'IR de rampe : le départ est supposé après le délai
+                if maintenant >= self._echeance:
+                    self._etape_suivante()
+
             # L'absence prouve le départ : la présence a été confirmée à
             # l'étape précédente. Aucun délai : on attend l'utilisateur.
-            if self.ir.get(RAMPE) is False:
+            elif self.ir.get(RAMPE) is False:
                 self._etape_suivante()
 
     # ------------------------------------------------------------------
@@ -319,14 +338,24 @@ class GestionRetrait:
 
         if etape == "ATTENDRE_PLACE_LIBRE":
             self.etat = ATTENTE_PLACE_LIBRE
-            self._echeance = maintenant + config.DELAI_PLACE_LIBRE_S
+            if config.MOTEURS_BRANCHES:
+                self._echeance = maintenant + config.DELAI_PLACE_LIBRE_S
+            else:
+                # Personne ne soulève le véhicule : il est enlevé à la main
+                self._echeance = maintenant + config.DELAI_PLACE_LIBRE_SANS_MOTEURS_S
+                self.message = f"Retirez le véhicule de la place {self.place}"
 
         elif etape == "ATTENDRE_ARRIVEE_SORTIE":
             self.etat = ATTENTE_ARRIVEE_SORTIE
             self._echeance = maintenant + config.DELAI_RAMPE_S
+            if not config.IR_RAMPE_PRESENT:
+                # Pas d'IR de rampe : le véhicule est supposé devant la barrière
+                self.message = "Retirez votre véhicule devant la barrière"
+                self._etape_suivante()
 
         elif etape == "ATTENDRE_DEPART":
             self.etat = ATTENTE_DEPART
+            self._echeance = maintenant + config.DELAI_DEPART_SANS_RAMPE_S
 
         elif etape == "CLORE_TRANSACTION":
             self._clore_transaction()
@@ -366,15 +395,30 @@ class GestionRetrait:
             return
 
         commande_id, reponse_id, action, cible = commandes[etape]
-        sequence = self.can.next_sequence()
-
         self.etat = MOUVEMENT
+
+        if not config.MOTEURS_BRANCHES:
+            # Moteurs absents : aucune trame, l'étape est faite après un délai
+            self._commande = {
+                "etape": etape,
+                "commande_id": commande_id,
+                "reponse_id": None,
+                "sequence": None,
+                "acceptee": True,
+                "simulee": True,
+                "echeance": self.horloge.monotone() + config.DUREE_MOUVEMENT_SIMULE_S,
+            }
+            self.journal(f"T12 : étape {etape} (moteurs absents, aucune commande CAN)")
+            return
+
+        sequence = self.can.next_sequence()
         self._commande = {
             "etape": etape,
             "commande_id": commande_id,
             "reponse_id": reponse_id,
             "sequence": sequence,
             "acceptee": False,
+            "simulee": False,
             "echeance": self.horloge.monotone() + config.DELAI_ACCEPTATION_S,
         }
         self.journal(f"T12 : étape {etape}")
@@ -420,7 +464,7 @@ class GestionRetrait:
         n'est pas envoyé sur un refus, un défaut signalé par le STM32 ou une
         absence de réponse : dans ces cas, le moteur ne bouge pas.
         """
-        if arreter_moteur and self._commande is not None:
+        if arreter_moteur and self._commande is not None and not self._commande["simulee"]:
             # Action 0 = arrêt, avec la cible prévue par le protocole
             commande_id = self._commande["commande_id"]
             self.can.send(commande_id, [self.can.next_sequence(), 0, ARRETS[commande_id]])

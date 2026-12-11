@@ -32,6 +32,9 @@ from pathlib import Path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 import config
+# Ce test valide le refus de T03 : la vérification IR est activée,
+# même si config.py la désactive pour le banc.
+config.SELECTION_VERIFIE_IR = True
 from hardware import protocole_can as proto
 from hardware.can_manager import CanManager
 from horloge import Horloge

@@ -8,7 +8,8 @@ Quand l'utilisateur touche un emplacement :
        billet refusé  -> transaction annulée et place remise LIBRE.
 
 Une place LIBRE où l'IR (T06) voit déjà un véhicule est refusée, avec une
-anomalie non critique pour T13 (une seule par place).
+anomalie non critique pour T13 (une seule par place), seulement si
+config.SELECTION_VERIFIE_IR est à True.
 
 États de la sélection (pour l'écran) : INACTIF, IMPRESSION, DEPOT, ECHEC.
 """
@@ -56,7 +57,7 @@ class GestionSelection:
         if self.stationnement.etats_places.get(place) != etats.PLACE_LIBRE:
             return self._refuser(f"La place {numero_emplacement} n'est pas libre")
 
-        if self.stationnement.presence_places.get(place) is True:
+        if config.SELECTION_VERIFIE_IR and self.stationnement.presence_places.get(place) is True:
             self._signaler_vehicule_non_prevu(place)
             return self._refuser(f"Un véhicule est déjà détecté sur la place {numero_emplacement}")
 

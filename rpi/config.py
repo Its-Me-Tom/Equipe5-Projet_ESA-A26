@@ -21,6 +21,20 @@ SIMULER_MQTT = True     # False = vrai broker Mosquitto
 
 
 # ----------------------------------------------------------------------
+# Solutions temporaires du banc (STM32 Haut absent)
+# ----------------------------------------------------------------------
+# Remettre à True quand le matériel est branché et validé.
+IR_RAMPE_PRESENT = False         # False = pas d'IR de rampe : T12 suppose la sortie libre et
+                                 #         laisse DELAI_DEPART_SANS_RAMPE_S pour retirer le véhicule
+MOTEURS_BRANCHES = False         # False = pas de moteurs : T12 n'envoie aucune commande moteur,
+                                 #         chaque étape mécanique dure DUREE_MOUVEMENT_SIMULE_S
+SELECTION_VERIFIE_IR = False     # False = T03 accepte une place libre même si son IR voit un véhicule
+                                 #         (True quand les IR des places sont validés, test T06-01)
+DELAI_DEPART_SANS_RAMPE_S = 5.0          # sans IR de rampe : attente avant de clore le retrait
+DELAI_PLACE_LIBRE_SANS_MOTEURS_S = 30.0  # sans moteurs : temps pour enlever le véhicule de la place à la main
+
+
+# ----------------------------------------------------------------------
 # MQTT (T13)
 # ----------------------------------------------------------------------
 NUMERO_EQUIPE = 5
@@ -205,5 +219,6 @@ ETAT_SERVICE_INITIAL = "EN_SERVICE"    # état de la borne au démarrage
 PERIODE_BOUCLE_S = 0.05                # période de la boucle du service
 PERIODE_AFFICHAGE_S = 0.2              # rafraîchissement de l'interface
 
-# Durée d'un mouvement du faux STM32 (simulation seulement)
+# Durée d'un mouvement du faux STM32 (simulation), et d'une étape mécanique
+# de T12 quand MOTEURS_BRANCHES = False
 DUREE_MOUVEMENT_SIMULE_S = 1.0
