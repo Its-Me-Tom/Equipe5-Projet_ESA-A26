@@ -1,96 +1,143 @@
-"""T11 — Gestion du dépôt du véhicule (Raspberry Pi).
+"""T11 (côté RPi) — dépôt du véhicule : la transaction de dépôt.
 
-Machine à états non bloquante. Elle orchestre les mouvements du STM32 Haut,
-attend la confirmation IR du STM32 Bas, confirme le rangement dans T04
-(début de facturation), puis ramène la mécanique au niveau 0 / angle 0.
+Appelée par T03 quand le billet est imprimé. Le dépôt est GRATUIT : aucun
+paiement, aucune carte, aucun appel à T02. La facturation (T04) commence
+seulement ici, à la confirmation du rangement, et se règle au retrait (T12).
 
-Compatibilité projet : T03 appelle effectuer_depot(transaction_id, place).
-L'API demarrer(transaction_id, niveau, position) du contrat ESA v1.3 est
-également exposée.
+    effectuer_depot(transaction_id, place) -> bool
+        Lance le dépôt. False = refusé tout de suite.
+        Avec config.DEPOT_ATTEND_IR (par défaut), la place reste RESERVE
+        jusqu'à ce que l'IR de la place (T06) voie le véhicule :
+            1) T04 : CREEE -> EN_STATIONNEMENT (début de la facturation)
+            2) modèle partagé : place RESERVE -> OCCUPE (DEL rouge)
+        Après config.DELAI_DEPOT_IR_S :
+            IR « absent » -> transaction annulée, place remise LIBRE,
+                             anomalie non critique DEPOT_NON_DETECTE;
+            IR inconnu    -> dépôt confirmé quand même (un IR inconnu ne rend
+                             jamais une place libre), anomalie non critique
+                             DEPOT_SANS_DETECTION.
+        Si T04 refuse, la transaction est annulée et la place remise LIBRE.
+
+    en_attente(transaction_id) -> bool   le dépôt attend encore le véhicule
+    mettre_a_jour()                      à chaque tour de boucle
+    reprendre(transactions)              au démarrage : reprend l'attente des
+                                         transactions CREEE
+    a_la_fin(transaction_id, reussi, message)
+                                         appelée quand une attente se termine
+
+Un IR inconnu (STM32 Bas muet, ClickBoard en panne) ne confirme pas le
+dépôt tout de suite : le dépôt attend, puis est confirmé à la fin du délai
+avec une anomalie. Le véhicule et son billet ne sont donc jamais perdus.
+Sans STM32 Bas, config.DEPOT_ATTEND_IR = False évite l'attente.
+
+La séquence mécanique (ascenseur, rotation, bras) viendra s'insérer avant
+l'attente de l'IR de la place.
 """
+
 import config
-from hardware import protocole_can as proto
 from models import stationnement as etats
 from models import t04_gestion_transactions as etats_transaction
 
-INACTIF = "INACTIF"
-MOUVEMENT = "MOUVEMENT"
-ATTENTE_IR = "ATTENTE_IR"
-RETOUR = "RETOUR"
-TERMINE = "TERMINE"
-DEFAUT = "DEFAUT"
-
 
 class GestionDepot:
-    def __init__(self, stationnement, transactions, horloge, journal=None,
-                 a_la_fin=None, can=None):
+    def __init__(self, stationnement, transactions, horloge, journal=None, a_la_fin=None):
         self.stationnement = stationnement
-        self.transactions = transactions
+        self.transactions = transactions      # GestionTransactions (T04)
         self.horloge = horloge
         self.journal = journal or (lambda texte: None)
         self.a_la_fin = a_la_fin or (lambda transaction_id, reussi, message: None)
-        self.can = can
-        self.etat = INACTIF
-        self.transaction_id = None
-        self.place = None
-        self.niveau = None
-        self.position = None
         self.derniere_erreur = ""
-        self.message = ""
-        self.depot_confirme = False
-        self._etape = 0
-        self._commande = None
-        self._echeance_ir = None
-        self._attentes = {}  # conservation de l'ancienne reprise des transactions CREEE
 
-    def demarrer(self, transaction_id: int, niveau: int, position: int) -> bool:
-        """Démarre un dépôt pour un niveau 1/2 et une position angulaire 1..7."""
-        if niveau not in (1, 2) or position not in range(1, 8):
-            return self._refuser("NIVEAU_OU_POSITION_INVALIDE")
-        place = f"E{niveau}.{position}"
-        return self.effectuer_depot(transaction_id, place)
+        self._attentes = {}                   # transaction_id -> {"place", "echeance"}
 
     def effectuer_depot(self, transaction_id: int, place: str) -> bool:
-        """Point d'entrée utilisé par T03 après l'impression du billet."""
+        """Lance le dépôt. Retourne False (et libère la place) s'il est refusé."""
         self.derniere_erreur = ""
-        if self.etat not in (INACTIF, TERMINE):
-            return self._refuser("Une opération mécanique est déjà en cours")
-        if place not in config.PLACES:
-            return self._refuser("Place invalide")
-        transaction = self.transactions.obtenir_transaction(transaction_id)
-        if transaction is None or transaction.get("place") != place:
-            return self._refuser("Transaction inexistante ou associée à une autre place")
-        if transaction.get("etat") != etats_transaction.CREEE:
-            return self._refuser("La transaction n'est pas à l'état CREEE")
-        if self.stationnement.etat_service == etats.ARRET_VERROUILLE:
-            return self._refuser("Borne en arrêt verrouillé")
-        if self.stationnement.mecanique_occupee:
-            return self._refuser("Mécanique déjà occupée")
-        if self.stationnement.etats_places.get(place) != etats.PLACE_RESERVEE:
-            return self._refuser("La place n'est pas réservée")
-        if self.stationnement.presence_places.get(place) is True:
-            return self._refuser("Un véhicule est déjà détecté sur la place")
-        if self.can is None and config.MOTEURS_BRANCHES:
-            return self._refuser("Gestionnaire CAN indisponible")
 
-        self.transaction_id = transaction_id
-        self.place = place
-        self.niveau = config.PLACES[place]["niveau"]
-        self.position = config.PLACES[place]["angle"]
-        self.etat = MOUVEMENT
-        self.stationnement.mecanique_occupee = True
-        self.depot_confirme = False
-        self.message = "Prise du véhicule en cours"
-        self._etape = 0
-        self._lancer_etape()
-        return self.etat != DEFAUT
+        if not config.DEPOT_ATTEND_IR:
+            return self._confirmer(transaction_id, place)
+
+        self._attendre(transaction_id, place)
+        self.journal(f"T11 : transaction {transaction_id:06d}, attente du véhicule sur {place} "
+                     f"(IR, {config.DELAI_DEPOT_IR_S:.0f} s au plus)")
+        return True
 
     def en_attente(self, transaction_id: int) -> bool:
-        return (self.transaction_id == transaction_id and
-                self.etat in (MOUVEMENT, ATTENTE_IR, RETOUR))
+        return transaction_id in self._attentes
 
-    def obtenir_etat(self) -> str:
-        return self.etat
+    def reprendre(self, transactions: list) -> None:
+        """Au démarrage : les transactions CREEE attendent de nouveau leur véhicule."""
+        if not config.DEPOT_ATTEND_IR:
+            return
 
-    def traiter_presence_ir(self, place: str, present: bool) -> None:
-        """T06 transmet l'état logique validé du détecteur de la place."""
+        for transaction in transactions:
+            if transaction["etat"] == etats_transaction.CREEE:
+                self._attendre(transaction["id"], transaction["place"])
+                self.journal(f"T11 : reprise, transaction {transaction['id']:06d}, "
+                             f"attente du véhicule sur {transaction['place']}")
+
+    def mettre_a_jour(self) -> None:
+        """Confirme un dépôt dès que l'IR voit le véhicule, ou l'annule à la fin du délai."""
+        maintenant = self.horloge.monotone()
+
+        for transaction_id, attente in list(self._attentes.items()):
+            place = attente["place"]
+
+            # Réservation annulée ailleurs (ex. réinitialisation) : plus rien à attendre
+            if self.stationnement.etats_places.get(place) != etats.PLACE_RESERVEE:
+                del self._attentes[transaction_id]
+                continue
+
+            if self.stationnement.presence_places.get(place) is True:
+                del self._attentes[transaction_id]
+                reussi = self._confirmer(transaction_id, place)
+                self.a_la_fin(transaction_id, reussi, self.derniere_erreur)
+
+            elif maintenant >= attente["echeance"]:
+                del self._attentes[transaction_id]
+
+                if self.stationnement.presence_places.get(place) is None:
+                    # IR inconnu : on ne peut pas dire que la place est vide.
+                    # Le véhicule est gardé (dépôt confirmé) et on le signale.
+                    message = f"IR de la place {place} inconnu : dépôt confirmé sans détection"
+                    self.stationnement.ajouter_anomalie("T11", "DEPOT_SANS_DETECTION", message,
+                                                        place=place, critique=False)
+                    self.journal(f"T11 : {message}")
+                    reussi = self._confirmer(transaction_id, place)
+                    self.a_la_fin(transaction_id, reussi, self.derniere_erreur)
+                    continue
+
+                message = f"Véhicule non détecté sur la place {place}"
+                self._annuler(transaction_id, place)
+                self.stationnement.ajouter_anomalie("T11", "DEPOT_NON_DETECTE", message,
+                                                    place=place, critique=False)
+                self.journal(f"T11 : dépôt annulé, transaction {transaction_id:06d} ({message})")
+                self.a_la_fin(transaction_id, False, message)
+
+    # ------------------------------------------------------------------
+
+    def _attendre(self, transaction_id: int, place: str) -> None:
+        self._attentes[transaction_id] = {
+            "place": place,
+            "echeance": self.horloge.monotone() + config.DELAI_DEPOT_IR_S,
+        }
+
+    def _confirmer(self, transaction_id: int, place: str) -> bool:
+        """Confirme le rangement (T04) et passe la place à OCCUPE."""
+        if not self.transactions.confirmer_rangement(transaction_id, self.horloge.maintenant()):
+            self.derniere_erreur = self.transactions.derniere_erreur
+            self._annuler(transaction_id, place)
+            self.journal(f"T11 : dépôt refusé, transaction {transaction_id:06d} annulée "
+                         f"({self.derniere_erreur})")
+            return False
+
+        self.stationnement.etats_places[place] = etats.PLACE_OCCUPEE
+        self.journal(f"T11 : dépôt effectué, transaction {transaction_id:06d}, place {place} "
+                     f"(aucun paiement)")
+        return True
+
+    def _annuler(self, transaction_id: int, place: str) -> None:
+        self.transactions.annuler_transaction(transaction_id)
+
+        if self.stationnement.etats_places.get(place) == etats.PLACE_RESERVEE:
+            self.stationnement.etats_places[place] = etats.PLACE_LIBRE
