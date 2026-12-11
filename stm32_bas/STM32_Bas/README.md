@@ -9,6 +9,13 @@ Exception : le code des moteurs de Sam (T08-T10) est seulement dans
 `ClickBoard_IO_MUX` et `MCP3423`, section T08-T10 de `carte_config.h`,
 appels dans `main.c` et `can_esa.c`).
 
+Exception : le code de David pour la borne (T01 luminosité, T05
+imprimante) est seulement dans `STM32_Borne` (dossiers
+`Core/Taches/T01_Luminosite` et `T05_Impression`, pilotes
+`CapteurDeLumiere` et `ThermalPrinter`, section T01/T05 de
+`carte_config.h`, appels dans `main.c` et `can_esa.c`, UART3 à 9600 bauds
+et ADC à 480 cycles dans `usart.c`, `adc.c` et le `.ioc`).
+
 ## Arborescence
 
 Même organisation que le projet LitDeClous : les pilotes de matériel dans
@@ -56,7 +63,7 @@ utilise les pilotes.
 5. Dans `main.c`, appeler `XX_Init()` avant `CanEsa_Init()` et `XX_Task()`
    dans la boucle.
 6. Recopier les changements dans les trois projets (Bas, Haut, Borne),
-   sauf ceux de T08-T10 (Haut seulement).
+   sauf ceux de T08-T10 (Haut seulement) et de T01/T05 (Borne seulement).
 
 Règles : un seul gestionnaire CAN par carte, rien de long sous
 interruption, pas de `HAL_Delay()` dans la boucle principale.

@@ -20,7 +20,7 @@ extern ADC_HandleTypeDef hadc1;
  *   1) mettre LDR_TEST_USB à 0, ou
  *   2) supprimer ce bloc complet + la ligne "LDR_Test_SendUSB(raw);" dans LDR_Read()
  */
-#define LDR_TEST_USB   1
+#define LDR_TEST_USB   0
 
 #if LDR_TEST_USB
 #include "usbd_cdc_if.h"

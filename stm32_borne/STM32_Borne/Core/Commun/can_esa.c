@@ -17,6 +17,8 @@
 #include "protocole_can.h"
 #include "t06_detection.h"
 #include "t07_eclairage.h"
+#include "t01_luminosite.h"
+#include "t05_impression.h"
 #include <string.h>
 
 /* ========================================================================= */
@@ -45,6 +47,15 @@ static const uint16_t ids_acceptes[] =
     SYNCHRO_CMD,
 #endif
 
+    /* T01 et T05 — luminosité et imprimante (Borne, David) */
+#if T05_ACTIF
+    IMPRESSION_CMD,
+    IMPRESSION_DATE,
+#endif
+#if T01_ACTIF && !T06_ACTIF
+    SYNCHRO_CMD,                                    /* renvoi de la luminosité */
+#endif
+
     /* Autres tâches : ajouter leurs ID ici. Exemples :
      *   ARRET_RPI, REARMEMENT_CMD, SYNCHRO_CMD        (arrêt et synchro)
      *   IR_LECTURE_CMD                                (T06, Bas et Haut)
@@ -61,6 +72,8 @@ static const CanRecepteur recepteurs[] =
 {
     IR_TraiterTrameCan,         /* T06 — détection IR (Bas) */
     T07_TraiterTrameCan,        /* T07 — DEL et éclairage (Tom) */
+    T01_TraiterTrameCan,        /* T01 — luminosité, Borne (David) : SYNCHRO */
+    T05_TraiterTrameCan,        /* T05 — imprimante, Borne (David) */
 
     /* Autres tâches : ajouter leur fonction ici. */
 };

@@ -114,3 +114,8 @@ IMPRESSION_CMD = 0x360          # RPi -> Borne, DLC 8 : séq., type, numéro (4 
 IMPRESSION_DATE = 0x361         # RPi -> Borne, DLC 7 : séq., année-2000, mois, jour, h, min, s
 
 IMPRESSION_TYPE_BILLET = 0x01
+
+# IMPRESSION_ETAT, DB1 (STM32 Borne, t05_impression.h) ; DB2 = code d'erreur
+IMPRESSION_RESULTAT_ERREUR = 0x00
+IMPRESSION_RESULTAT_VALIDEE = 0x01
+IMPRESSION_RESULTAT_ENVOYEE = 0x02

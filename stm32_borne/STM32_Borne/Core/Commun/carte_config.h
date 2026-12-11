@@ -191,7 +191,28 @@
 #define T06_DELAI_RECONNEXION_MS  2000U  /* nouvel essai d'une ClickBoard muette */
 
 /* ========================================================================= */
-/* Autres tâches : ajouter ici leur section (T01, T05)                       */
+/* T01 — luminosité ambiante et T05 — imprimante        Responsable : David */
+/* ========================================================================= */
+/* Seulement dans STM32_Borne. Pilotes de David (branche David, projet
+ * Code_borne_C) copiés tels quels dans Drivers/BSP/CapteurDeLumiere et
+ * Drivers/BSP/ThermalPrinter; liaison CAN dans Core/Taches/T01_Luminosite
+ * et Core/Taches/T05_Impression.
+ * Broches : photorésistance PC5 (ADC1_IN15, 480 cycles);
+ *           imprimante MC206H sur USART3, PD8 TX / PB11 RX, 9600 bauds 8N1. */
+#if CARTE == CARTE_BORNE
+  #define T01_ACTIF               1
+  #define T05_ACTIF               1
+#else
+  #define T01_ACTIF               0
+  #define T05_ACTIF               0
+#endif
+
+#define T01_PERIODE_MS            500U   /* envoi de LUMINOSITE_ETAT (0x320) */
+#define T01_NB_LECTURES           4U     /* moyenne de n lectures de l'ADC */
+#define T05_DELAI_APPARIEMENT_MS  500U   /* attente de la 2e trame (CMD ou DATE) */
+
+/* ========================================================================= */
+/* Autres tâches : ajouter ici leur section                                  */
 /* ========================================================================= */
 
 #endif /* INC_CARTE_CONFIG_H_ */

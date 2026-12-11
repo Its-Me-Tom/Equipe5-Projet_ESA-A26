@@ -4,7 +4,9 @@ Même logique que la page de test CAN (views/page_can_test.py) : envoie
 IMPRESSION_CMD (numéro de transaction + place) et IMPRESSION_DATE (date du
 RPi) avec la MÊME séquence, puis compte les accusés IMPRESSION_ETAT de cette
 séquence. Deux accusés (« validée », puis « envoyée sur UART ») = billet
-imprimé. Sans les deux accusés dans le délai : un renvoi, puis échec.
+imprimé. Un accusé « erreur » (résultat 0) = échec tout de suite, avec le
+code d'erreur de la Borne (t05_impression.h du STM32 Borne).
+Sans les deux accusés dans le délai : un renvoi, puis échec.
 Ne bloque jamais : la machine à états avance dans mettre_a_jour().
 
     imprimer(numero, place_numero)   démarre l'impression (False si occupée)
@@ -21,6 +23,19 @@ from hardware import protocole_can as proto
 from horloge import Horloge
 
 ACCUSES_ATTENDUS = 2    # « validée » puis « envoyée sur UART »
+
+# IMPRESSION_ETAT, DB2 : code d'erreur de la Borne (t05_impression.h)
+ERREURS_BORNE = {
+    0x01: "type de billet inconnu",
+    0x02: "numéro invalide",
+    0x03: "place invalide",
+    0x04: "date invalide",
+    0x05: "date manquante",
+    0x06: "commande manquante",
+    0x07: "trame trop courte",
+    0x08: "envoi à l'imprimante raté",
+    0x09: "imprimante occupée",
+}
 
 INACTIF = "INACTIF"
 EN_COURS = "EN_COURS"
@@ -81,6 +96,12 @@ class GestionImpression:
 
         donnees = message.data
         if not donnees or donnees[0] != self._sequence:
+            return
+
+        if len(donnees) >= 3 and donnees[1] == proto.IMPRESSION_RESULTAT_ERREUR:
+            code = donnees[2]
+            raison = ERREURS_BORNE.get(code, "erreur inconnue")
+            self._terminer(False, f"Impression refusée par la Borne : {raison} (code {code})")
             return
 
         self._accuses += 1

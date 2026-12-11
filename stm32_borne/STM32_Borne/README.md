@@ -9,6 +9,13 @@ Exception : le code des moteurs de Sam (T08-T10) est seulement dans
 `ClickBoard_IO_MUX` et `MCP3423`, section T08-T10 de `carte_config.h`,
 appels dans `main.c` et `can_esa.c`).
 
+Exception : le code de David pour la borne (T01 luminosité, T05
+imprimante) est seulement dans `STM32_Borne` (dossiers
+`Core/Taches/T01_Luminosite` et `T05_Impression`, pilotes
+`CapteurDeLumiere` et `ThermalPrinter`, section T01/T05 de
+`carte_config.h`, appels dans `main.c` et `can_esa.c`, UART3 à 9600 bauds
+et ADC à 480 cycles dans `usart.c`, `adc.c` et le `.ioc`).
+
 ## Arborescence
 
 Même organisation que le projet LitDeClous : les pilotes de matériel dans
@@ -24,6 +31,10 @@ STM32_Xxx/
 │   │   ├── protocole_can.h     Identifiants du protocole CAN v1.6
 │   │   └── can_esa.c/.h        Gestionnaire CAN unique, heartbeat
 │   └── Taches/                 UN DOSSIER PAR TÂCHE
+│       ├── T01_Luminosite/     T01, David : capteur de lumière (Borne)
+│       │   └── t01_luminosite.c/.h
+│       ├── T05_Impression/     T05, David : billet sur l'imprimante (Borne)
+│       │   └── t05_impression.c/.h
 │       ├── T06_Detection/      T06 : capteurs IR des 14 places (Bas)
 │       │   └── t06_detection.c/.h
 │       └── T07_Eclairage/      T07, Tom : DEL des places et éclairage
@@ -32,6 +43,8 @@ STM32_Xxx/
     ├── BSP/                    PILOTES DE MATÉRIEL (un dossier par composant)
     │   ├── APA102/             T07, Tom : barre de 15 DEL APA102
     │   │   └── apa102.c/.h
+    │   ├── CapteurDeLumiere/   T01, David : photorésistance (LDR_Read)
+    │   ├── ThermalPrinter/     T05, David : imprimante MC206H (TP_PrintTicket)
     │   └── TCA6416A/           expandeur d'E/S de la ClickBoard (T06)
     ├── CMSIS/                  ST, ne pas modifier
     └── STM32F4xx_HAL_Driver/   ST, ne pas modifier
@@ -56,7 +69,7 @@ utilise les pilotes.
 5. Dans `main.c`, appeler `XX_Init()` avant `CanEsa_Init()` et `XX_Task()`
    dans la boucle.
 6. Recopier les changements dans les trois projets (Bas, Haut, Borne),
-   sauf ceux de T08-T10 (Haut seulement).
+   sauf ceux de T08-T10 (Haut seulement) et de T01/T05 (Borne seulement).
 
 Règles : un seul gestionnaire CAN par carte, rien de long sous
 interruption, pas de `HAL_Delay()` dans la boucle principale.
@@ -113,3 +126,24 @@ interruption, pas de `HAL_Delay()` dans la boucle principale.
 - Le pilote TCA6416A (de Sam) inverse les ports dans ses fonctions par broche;
   T06 n'utilise que les fonctions par port et ne modifie pas le pilote.
 - Périphériques ajoutés au `.ioc` : I2C1, TIM2 CH2, TIM3 CH4.
+
+## T01 et T05 en bref (David, STM32 Borne)
+
+- Pilotes de David (branche `David`, projet `Code_borne_C`) copiés tels
+  quels dans `Drivers/BSP/CapteurDeLumiere` et `Drivers/BSP/ThermalPrinter`.
+  Seul changement : `LDR_TEST_USB` à 0 (le projet n'a pas l'USB).
+- T01 : photorésistance sur PC5 (ADC1_IN15). `LUMINOSITE_ETAT` (0x320,
+  DLC 2, valeur 0 à 4095, octet faible d'abord) toutes les 500 ms et tout
+  de suite sur `SYNCHRO_CMD` (0x01 ou 0x03). Moyenne de 4 lectures.
+- T05 : imprimante MC206H sur USART3 (PD8 TX, PB11 RX, 9600 bauds).
+  Le RPi envoie `IMPRESSION_CMD` (0x360) et `IMPRESSION_DATE` (0x361) avec
+  la même séquence. La Borne répond `IMPRESSION_ETAT` (0x230) :
+  « validée » (résultat 1), puis « envoyée » (résultat 2) une fois le
+  billet parti sur l'UART; ou une seule réponse « erreur » (résultat 0)
+  avec un code (`t05_impression.h`).
+- Billet : « TICKET », numéro sur 6 chiffres, code-barres Code128 du
+  même numéro, date et heure.
+- L'impression bloque la boucle pendant l'envoi sur l'UART (environ 1 ms
+  par octet) : les DEL et le CAN attendent ce temps-là.
+- L'imprimante ne répond rien : « envoyée » ne garantit pas que le papier
+  est sorti (imprimante débranchée ou sans papier).

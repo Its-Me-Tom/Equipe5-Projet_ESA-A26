@@ -67,7 +67,7 @@
 /* ------------------------------------------------------------------------- */
 /* Imprimante — T05 (STM32 Borne)                                             */
 /* ------------------------------------------------------------------------- */
-#define IMPRESSION_ETAT         0x230U  /* DLC 3 */
+#define IMPRESSION_ETAT         0x230U  /* DLC 3 : séq., résultat, code (t05_impression.h) */
 #define IMPRESSION_CMD          0x360U  /* DLC 8 */
 #define IMPRESSION_DATE         0x361U  /* DLC 7 */
 
