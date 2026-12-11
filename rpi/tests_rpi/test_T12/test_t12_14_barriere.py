@@ -1,4 +1,4 @@
-"""T12-14 — Barrière (servomoteur sur P5 du HAT) ouverte à l'entrée et à la sortie.
+"""T12-14 — Barrière (servomoteur sur P5 du HAT) ouverte à l'entrée, fermée à la sortie.
 
 Essai :
     - Au démarrage du service, la barrière est fermée (BARRIERE_FERMEE_PCT).
@@ -6,9 +6,8 @@ Essai :
       barrière s'ouvre (BARRIERE_OUVERTE_PCT); dès que l'IR de la place voit
       le véhicule, ou dès « Terminer » à l'écran, elle se ferme.
     - Un ancien dépôt repris au redémarrage du RPi n'ouvre pas la barrière.
-    - Sortie : quand T12 attend que le client reprenne son véhicule sur la
-      rampe (ATTENTE_DEPART), elle s'ouvre; dès que la rampe est libre, elle
-      se ferme.
+    - Sortie : elle reste fermée pendant tout le retrait, même quand le
+      véhicule revient sur la rampe (config.BARRIERE_SORTIE = False).
     - Servomoteur absent ou en erreur : aucune exception, la barrière est
       « INDISPONIBLE », une seule ligne au journal, le service continue, et
       un nouvel essai est fait après BARRIERE_REESSAI_S.
@@ -377,7 +376,7 @@ def essai_service():
         executer(0.2)
         info(f"T12 : {service.retrait.etat} — {service.retrait.message}")
         verifier("T12 attend le départ du client", service.retrait.etat, etats_retrait.ATTENTE_DEPART)
-        verifier("Barrière ouverte pour la sortie", etat(), etats_barriere.OUVERTE)
+        verifier("Barrière toujours fermée, véhicule sur la rampe", etat(), etats_barriere.FERMEE)
 
         info("Le client reprend son véhicule (IR de rampe absent)")
         service.faux_stm32.definir_ir_rampe(False)
@@ -387,7 +386,7 @@ def essai_service():
         verifier("Barrière fermée après la sortie", etat(), etats_barriere.FERMEE)
 
         ouvertures = [c for c in servo.commandes if c[1] == config.BARRIERE_OUVERTE_PCT]
-        verifier("Deux ouvertures en tout (entrée puis sortie)", len(ouvertures), 2)
+        verifier("Une seule ouverture en tout (l'entrée)", len(ouvertures), 1)
 
         etape("7. Service avec le servomoteur en panne : le service continue")
         servo.panne = OSError("[Errno 121] Remote I/O error")
@@ -451,7 +450,7 @@ def essai_service():
 
 
 def essai_simule():
-    titre("T12-14 — Barrière (servomoteur) à l'entrée et à la sortie", "SIMULATION")
+    titre("T12-14 — Barrière (servomoteur) : entrée ouverte, sortie fermée", "SIMULATION")
     essai_module()
     essai_service()
 
@@ -460,7 +459,7 @@ def essai_simule():
 # Essai avec le vrai servomoteur
 # ======================================================================
 def essai_reel():
-    titre("T12-14 — Barrière (servomoteur) à l'entrée et à la sortie",
+    titre("T12-14 — Barrière (servomoteur) : entrée ouverte, sortie fermée",
           "MATÉRIEL RÉEL (PCA9685 du HAT, servomoteur sur P5)")
     journal = []
     barriere = Barriere(Horloge(), lambda ligne: (journal.append(ligne), info(f"journal : {ligne}")),

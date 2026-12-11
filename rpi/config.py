@@ -34,6 +34,8 @@ BARRIERE_ACTIVE = True           # False = la barrière n'est jamais commandée
 BARRIERE_CANAL = 4               # P5 = PWM5 = canal 4 du PCA9685 (ServoMot.CANAL_P5)
 BARRIERE_FERMEE_PCT = 90         # % pour la barrière fermée (aussi au démarrage et à l'arrêt de l'app)
 BARRIERE_OUVERTE_PCT = 30        # % pour la barrière ouverte (validé sur le banc)
+BARRIERE_SORTIE = False          # True = elle s'ouvre aussi à la sortie (retrait, véhicule sur la rampe);
+                                 # False = seulement pour le dépôt, fermée pendant tout le retrait
 BARRIERE_REESSAI_S = 10.0        # servomoteur introuvable : nouvel essai après ce délai
 
 

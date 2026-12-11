@@ -329,12 +329,13 @@ class ServiceRPi:
         annulé, ou dès que le client appuie sur « Terminer » (T11 continue
         d'attendre le véhicule, barrière fermée). Les dépôts repris au démarrage
         (anciennes transactions CREEE) ne l'ouvrent pas.
+        Sortie : seulement si config.BARRIERE_SORTIE (sinon fermée pendant le retrait).
         """
         transaction_id = self.selection.transaction_id
         depot = (self.selection.etat == etats_selection.DEPOT
                  and transaction_id is not None
                  and self.gestion_depot.en_attente(transaction_id))
-        sortie = self.retrait.etat == etats_retrait.ATTENTE_DEPART
+        sortie = config.BARRIERE_SORTIE and self.retrait.etat == etats_retrait.ATTENTE_DEPART
         self.barriere.mettre_a_jour(depot or sortie)
 
     def _transmettre_a_eclairage(self, message):
