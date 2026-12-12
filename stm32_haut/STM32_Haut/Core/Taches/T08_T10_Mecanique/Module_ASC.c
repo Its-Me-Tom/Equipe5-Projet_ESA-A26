@@ -12,7 +12,7 @@
  * les deux niveaux logiques ci-dessous. */
 #define ELEVATION_DIR_MONTER          GPIO_PIN_RESET
 #define ELEVATION_DIR_DESCENDRE       GPIO_PIN_SET
-#define ELEVATION_STEP_PERIOD_MS      2U
+#define ELEVATION_STEP_PERIOD_MS      2U			//2ms de periode equivaut environ a 500Hz ou 500 steps par secondes
 #define ELEVATION_TIMEOUT_MS          50000U
 #define ELEVATION_CONFIRMATIONS       3U
 
@@ -104,7 +104,7 @@ MouvementDemarrage Elevation_AllerNiveau(uint8_t niveau)
     uint8_t niveau_detecte;
     GPIO_PinState direction;
 
-    if (s_detecteurs == NULL || niveau > ELEVATION_NIVEAU_3)
+    if (niveau > ELEVATION_NIVEAU_3)
         return MVT_REFUSE;
 
     if (s_etat == MVT_EN_COURS || Stepper_IsBusy(Moteur_ASC))
@@ -305,4 +305,161 @@ PositionFiabilite Elevation_ObtenirFiabilite(void)
 uint8_t Elevation_ObtenirDefaut(void)
 {
     return s_defaut;
+}
+
+MouvementDemarrage Elevation_DecalageHaut(void)
+{
+	uint8_t position_bidon; //j'ai besoin d'une variable position pour que le mouvement marche, mais c'est inutile pour l'ascenseur
+
+	if(Stepper_IsBusy(Moteur_ROT))
+	{
+		return MVT_REFUSE;
+	}
+
+	Stepper_StartMove(
+	        Moteur_ASC,
+	        200,
+			ELEVATION_DIR_MONTER,
+	        20,
+	        &position_bidon,
+	        1);
+	s_etat = MVT_EN_COURS;
+	    return MVT_ACCEPTE;
+}
+
+
+MouvementDemarrage Elevation_ReplacerHaut(void)
+{
+	uint8_t position_bidon; //j'ai besoin d'une variable position pour que le mouvement marche, mais c'est inutile pour l'ascenseur
+
+		if(Stepper_IsBusy(Moteur_ROT))
+		{
+			return MVT_REFUSE;
+		}
+
+		Stepper_StartMove(
+		        Moteur_ASC,
+		        200,
+				ELEVATION_DIR_DESCENDRE,
+		        20,
+		        &position_bidon,
+		        1);
+		s_etat = MVT_EN_COURS;
+		    return MVT_ACCEPTE;
+}
+MouvementDemarrage Elevation_Prendre_Initial(void)
+{
+	uint8_t position_bidon; //j'ai besoin d'une variable position pour que le mouvement marche, mais c'est inutile pour l'ascenseur
+
+		if(Stepper_IsBusy(Moteur_ROT))
+		{
+			return MVT_REFUSE;
+		}
+
+		Stepper_StartMove(
+		        Moteur_ASC,
+		        400,
+				ELEVATION_DIR_DESCENDRE,
+		        20,
+		        &position_bidon,
+		        1);
+		s_etat = MVT_EN_COURS;
+		    return MVT_ACCEPTE;
+}
+MouvementDemarrage Elevation_Prendre_Middle(void)
+{
+	uint8_t position_bidon; //j'ai besoin d'une variable position pour que le mouvement marche, mais c'est inutile pour l'ascenseur
+
+		if(Stepper_IsBusy(Moteur_ROT))
+		{
+			return MVT_REFUSE;
+		}
+
+		Stepper_StartMove(
+		        Moteur_ASC,
+		        600,
+				ELEVATION_DIR_MONTER,
+		        20,
+		        &position_bidon,
+		        1);
+		s_etat = MVT_EN_COURS;
+		    return MVT_ACCEPTE;
+}
+MouvementDemarrage Elevation_Prendre_Final(void)
+{
+	uint8_t position_bidon; //j'ai besoin d'une variable position pour que le mouvement marche, mais c'est inutile pour l'ascenseur
+
+		if(Stepper_IsBusy(Moteur_ROT))
+		{
+			return MVT_REFUSE;
+		}
+
+		Stepper_StartMove(
+		        Moteur_ASC,
+		        200,
+				ELEVATION_DIR_DESCENDRE,
+		        20,
+		        &position_bidon,
+		        1);
+		s_etat = MVT_EN_COURS;
+		    return MVT_ACCEPTE;
+}
+
+
+MouvementDemarrage Elevation_Deposer_Initial(void)
+{
+	uint8_t position_bidon; //j'ai besoin d'une variable position pour que le mouvement marche, mais c'est inutile pour l'ascenseur
+
+	if(Stepper_IsBusy(Moteur_ROT))
+	{
+		return MVT_REFUSE;
+	}
+
+	Stepper_StartMove(
+	        Moteur_ASC,
+	        200,
+			ELEVATION_DIR_MONTER,
+	        20,
+	        &position_bidon,
+	        1);
+	s_etat = MVT_EN_COURS;
+	    return MVT_ACCEPTE;
+}
+MouvementDemarrage Elevation_Deposer_Middle(void)
+{
+	uint8_t position_bidon; //j'ai besoin d'une variable position pour que le mouvement marche, mais c'est inutile pour l'ascenseur
+
+		if(Stepper_IsBusy(Moteur_ROT))
+		{
+			return MVT_REFUSE;
+		}
+
+		Stepper_StartMove(
+		        Moteur_ASC,
+		        600,
+				ELEVATION_DIR_DESCENDRE,
+		        20,
+		        &position_bidon,
+		        1);
+		s_etat = MVT_EN_COURS;
+		    return MVT_ACCEPTE;
+}
+MouvementDemarrage Elevation_Deposer_Final(void)
+{
+	uint8_t position_bidon; //j'ai besoin d'une variable position pour que le mouvement marche, mais c'est inutile pour l'ascenseur
+
+		if(Stepper_IsBusy(Moteur_ROT))
+		{
+			return MVT_REFUSE;
+		}
+
+		Stepper_StartMove(
+		        Moteur_ASC,
+		        400,
+				ELEVATION_DIR_MONTER,
+		        20,
+		        &position_bidon,
+		        1);
+		s_etat = MVT_EN_COURS;
+		    return MVT_ACCEPTE;
 }

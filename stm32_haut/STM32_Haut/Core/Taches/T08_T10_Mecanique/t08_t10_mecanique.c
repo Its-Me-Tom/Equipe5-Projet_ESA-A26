@@ -61,8 +61,14 @@ static void InitBrochesRotation(void)
 }
 
 #if T08_T10_TEST_BOUTON
-/* Essai de Sam sans CAN (repris de son main.c) : chaque appui sur le
- * bouton bleu (PA0) déploie puis retracte le bras, en alternance. */
+/* Démo de Sam sans CAN (reprise de son main.c, branche sam, 11 déc.) :
+ * chaque appui sur le bouton bleu (PA0) lance l'étape suivante, quand
+ * l'élévation et la rotation sont arrêtées :
+ *   1 élévation au niveau 2, 2 rotation vers la position 3,
+ *   3 bras déployé, 4 bras rétracté, 5 rotation vers 0,
+ *   6 élévation au niveau 1, 7 rien, puis on recommence. */
+static uint8_t position_rotation = 0U;      /* gardée ici : Module_ROT garde un pointeur vers elle */
+
 static void TesterBouton(void)
 {
     static uint32_t debut_rebond = 0U;
@@ -90,16 +96,28 @@ static void TesterBouton(void)
         return;     /* relâchement, ou carte en arrêt : aucun mouvement */
     }
 
-    if (etape == 1U)
+    if (Stepper_IsBusy(Moteur_ROT) || Stepper_IsBusy(Moteur_ASC))
     {
-        (void)Bras_Deployer();
-        etape = 2U;
+        return;     /* un moteur bouge encore : appui ignoré, comme chez Sam */
     }
-    else
+
+    if (etape > 7U)
     {
-        (void)Bras_Retracter();
         etape = 1U;
     }
+
+    switch (etape)
+    {
+    case 1: (void)Elevation_AllerNiveau(ELEVATION_NIVEAU_2);          break;
+    case 2: (void)Rotation_DeplacerVers(3U, &position_rotation);     break;
+    case 3: (void)Bras_Deployer();                                   break;
+    case 4: (void)Bras_Retracter();                                  break;
+    case 5: (void)Rotation_DeplacerVers(0U, &position_rotation);     break;
+    case 6: (void)Elevation_AllerNiveau(ELEVATION_NIVEAU_1);          break;
+    default:                                                         break;
+    }
+
+    etape++;
 }
 #endif /* T08_T10_TEST_BOUTON */
 
