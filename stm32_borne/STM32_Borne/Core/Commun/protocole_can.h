@@ -67,7 +67,7 @@
 /* ------------------------------------------------------------------------- */
 /* Imprimante — T05 (STM32 Borne)                                             */
 /* ------------------------------------------------------------------------- */
-#define IMPRESSION_ETAT         0x230U  /* DLC 3 */
+#define IMPRESSION_ETAT         0x230U  /* DLC 3 : séq., résultat, code (t05_impression.h) */
 #define IMPRESSION_CMD          0x360U  /* DLC 8 */
 #define IMPRESSION_DATE         0x361U  /* DLC 7 */
 
@@ -75,7 +75,7 @@
 /* Détecteurs infrarouges — T06                                               */
 /* ------------------------------------------------------------------------- */
 #define IR_BAS_CHANGEMENT       0x300U  /* Bas  — DLC 3 */
-#define IR_BAS_COMPLET          0x301U  /* Bas  — DLC 4 */
+#define IR_BAS_COMPLET          0x301U  /* Bas  — DLC 5 (DB4 : validité par étage, ajout) */
 #define IR_LECTURE_CMD          0x302U  /* RPi  — DLC 1 */
 #define IR_ENTREE_CHANGEMENT    0x310U  /* Haut — DLC 3 */
 #define IR_ENTREE_COMPLET       0x311U  /* Haut — DLC 3 */

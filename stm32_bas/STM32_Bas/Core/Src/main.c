@@ -20,6 +20,7 @@
 #include "main.h"
 #include "adc.h"
 #include "can.h"
+#include "i2c.h"
 #include "spi.h"
 #include "tim.h"
 #include "usart.h"
@@ -31,6 +32,8 @@
 #include "carte_config.h"     /* identité de la carte : CARTE_BAS, CARTE_HAUT ou CARTE_BORNE */
 #include "can_esa.h"          /* PARTIE COMMUNE : gestionnaire CAN unique */
 #include "t07_eclairage.h"    /* T07 — DEL et éclairage (Tom) */
+#include "t06_detection.h"     /* T06 — détection des véhicules par IR (Bas) */
+#include "ir_rampe.h"          /* T06 — IR et DEL de la rampe (Bas) */
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -102,10 +105,20 @@ int main(void)
   MX_TIM7_Init();
   MX_USART3_UART_Init();
   MX_USB_OTG_FS_PCD_Init();
+  MX_I2C3_Init();
+  MX_I2C1_Init();
+  MX_TIM2_Init();
+  MX_TIM3_Init();
   /* USER CODE BEGIN 2 */
 
   /* T07 — DEL et éclairage : tout éteint jusqu'à la première consigne */
   LED_Init();
+
+  /* T06 — capteurs IR des 14 places (Bas seulement) */
+  IR_Init();
+
+  /* T06 — IR et DEL de la rampe (Bas seulement), séparé des places */
+  IR_Rampe_Init();
 
   /* Autres tâches : leurs fonctions d'initialisation ici */
 
@@ -133,6 +146,8 @@ int main(void)
     /* Chaque tâche est non bloquante : pas de HAL_Delay() dans la boucle */
     CanEsa_Task();      /* PARTIE COMMUNE : réception, heartbeat, envois */
     LED_Task();         /* T07 : clignotement, décoration, envoi aux DEL */
+    IR_Task();          /* T06 : balayage des capteurs IR, trames 0x300/0x301 */
+    IR_Rampe();         /* T06 : IR et DEL de la rampe, trames 0x310/0x311 */
 
     /* Autres tâches : leur fonction ..._Task() ici */
   }

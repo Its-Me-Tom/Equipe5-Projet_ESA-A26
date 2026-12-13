@@ -110,6 +110,14 @@
  * actuelle de l'équipe, à confirmer : point 3 de la fiche T07). */
 #define T07_ETAT_SUR_PERTE_RPI    0
 
+/* Arrêt prioritaire (point 3 de la fiche T07, décision de l'équipe) :
+ * 1 = dès qu'une trame ARRET_* (0x001 à 0x004) passe sur le bus, toutes
+ * les DEL de places clignotent en jaune (Haut : ses DEL de décoration).
+ * Les consignes du RPi restent en mémoire et reviennent quand can_esa.c
+ * accepte le réarmement (REARMEMENT_CMD, 0x050). L'éclairage blanc ne
+ * change pas. 0 = arrêt ignoré par T07. */
+#define T07_JAUNE_SUR_ARRET       1
+
 /* Rôle de la plaque pilotée par cette carte.
  * Répartition de l'équipe 5 : chaque STM32 pilote la plaque la plus proche
  * (la fiche T07 v1.1 donnait Bas / Haut / Borne). Les trames ne changent
@@ -124,6 +132,7 @@
   #define T07_ID_ACCUSE_DEL       DEL_ETAGE1_ETAT
   #define T07_ID_ACCUSE_ECLAIRAGE ECLAIRAGE_NIVEAU0_ETAT
   #define T07_DISCO               0      /* inutilisé : les DEL paires sont des places */
+  #define T07_ORDRE_INVERSE       1      /* vu sur banc : E1.1 allumait la DEL de E1.7 */
 #elif CARTE == CARTE_BAS
   /* Au milieu, plaque de l'étage 2 :
    * places 8 à 14 dessus, éclairage du niveau 1 dessous */
@@ -133,6 +142,7 @@
   #define T07_ID_ACCUSE_DEL       DEL_ETAGE2_ETAT
   #define T07_ID_ACCUSE_ECLAIRAGE ECLAIRAGE_NIVEAU1_ETAT
   #define T07_DISCO               0      /* inutilisé : les DEL paires sont des places */
+  #define T07_ORDRE_INVERSE       1      /* même PCB-03 que l'étage 1 : à vérifier sur banc */
 #elif CARTE == CARTE_HAUT
   /* Tout en haut, plaque du toit : aucune place dessus, éclairage du
    * niveau 2 dessous. Les DEL paires ne servent qu'à la décoration. */
@@ -142,12 +152,64 @@
   #define T07_ID_ACCUSE_DEL       0U     /* le Haut ne répond pas à DEL_PLACE_CMD */
   #define T07_ID_ACCUSE_ECLAIRAGE ECLAIRAGE_NIVEAU2_ETAT
   #define T07_DISCO               1      /* 1 = arc-en-ciel sur les DEL paires, 0 = éteintes */
+  #define T07_ORDRE_INVERSE       0      /* sans places : l'ordre ne change rien */
 #endif
+
+/* T07_ORDRE_INVERSE : 0 = 1re place de la plaque sur la DEL 2 (près du
+ * connecteur), 1 = 1re place sur la DEL 14 (ordre des places inversé). */
 
 #define T07_NB_PLACES             7U     /* places par plaque */
 
 /* ========================================================================= */
-/* Autres tâches : ajouter ici leur section (T01, T05, T06, T08, T09, T10)   */
+/* T06 — détection des véhicules par IR (STM32 Bas)                          */
+/* ========================================================================= */
+/* Code dans Core/Taches/T06_Detection. Une ClickBoard PCB-04 par plaque :
+ *   mikroBUS 1 : I2C3 (PA8 SCL, PC9 SDA), PWM 38 kHz PB1 = TIM3_CH4
+ *   mikroBUS 2 : I2C1 (PB6 SCL, PB9 SDA), PWM 38 kHz PA1 = TIM2_CH2
+ * Cavaliers « Mode » des ClickBoards : PWM. Adresse (S1) : 0x21 ou 0x20,
+ * les deux sont essayées. */
+#if CARTE == CARTE_BAS
+  #define T06_ACTIF               1
+#else
+  #define T06_ACTIF               0      /* Haut : capteur de rampe pas encore fait */
+#endif
+
+/* Canal de la ClickBoard (D1 à D8 du PCB-03, S0-S7 / P0.0-P0.7) -> indice
+ * CAN de la place (0 à 13 = places 1 à 14). 0xFF = canal non utilisé.
+ * À CORRIGER après l'essai sur la maquette si l'ordre n'est pas le bon. */
+#define T06_CANAUX_MIKROBUS2      { 0U, 1U, 2U, 3U, 4U, 5U, 6U, 0xFFU }      /* étage 1 : places 1-7  */
+#define T06_CANAUX_MIKROBUS1      { 7U, 8U, 9U, 10U, 11U, 12U, 13U, 0xFFU }  /* étage 2 : places 8-14 */
+
+/* Le TSSP4038 met sa sortie à 0 quand il reçoit la porteuse de 38 kHz.
+ * 1 : voiture présente = IR réfléchi par la voiture = sortie à 0.
+ * 0 : l'inverse (faisceau coupé par la voiture). À confirmer sur banc. */
+#define T06_PRESENCE_NIVEAU_BAS   1
+
+#define T06_ATTENTE_US            600U   /* émetteur allumé avant la lecture (≈ 23 périodes) */
+#define T06_LECTURES_CONFIRMATION 3U     /* lectures identiques de suite pour un changement */
+#define T06_PERIODE_COMPLET_MS    60000U /* état complet 0x301 toutes les 60 s */
+#define T06_DELAI_RECONNEXION_MS  2000U  /* nouvel essai d'une ClickBoard muette */
+
+/* ========================================================================= */
+/* T08 à T10 — élévation, rotation et bras            Responsable : Sam      */
+/* ========================================================================= */
+/* Code de la branche sam, dans Core/Taches/T08_T10_Mecanique.
+ * Broches (dans les modules de Sam) :
+ *   élévation : PD12 STEP, PD13 DIR       (Moteur_Step.h)
+ *   rotation  : PC4 STEP,  PB0 DIR        (Moteur_Step.h)
+ *   bras      : PD14 DIR,  PD15 ENABLE    (Drive_DC.c)
+ *   ClickBoard des détecteurs d'étage : I2C3, PA8 SCL / PC9 SDA (mikroBUS 1) */
+#if CARTE == CARTE_HAUT
+  #define T08_T10_ACTIF           1
+#else
+  #define T08_T10_ACTIF           0
+#endif
+
+#define T08_T10_TEST_BOUTON       0      /* 1 = essai de Sam sans CAN : le bouton
+                                          * bleu déploie / retracte le bras */
+
+/* ========================================================================= */
+/* Autres tâches : ajouter ici leur section (T01, T05)                       */
 /* ========================================================================= */
 
 #endif /* INC_CARTE_CONFIG_H_ */

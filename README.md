@@ -25,3 +25,5 @@ Dépôt de départ commun aux cinq équipes. Chaque équipe travaille dans son p
 - Ne pas déposer de secrets, mots de passe ou données personnelles dans Git.
 
 **Note :** les dossiers sont volontairement vides. Les étudiants créent leurs fichiers sources et leurs projets STM32CubeIDE.
+
+[moteur fonctionnel mais non inclus a la presentation et probleme du tactile sur l'ecran]
